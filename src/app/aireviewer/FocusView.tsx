@@ -7,8 +7,8 @@ import { useLang } from './Lang';
 export type FocusMark = { i: number; page: number; n: number; status: 'warn' | 'fail'; title: string; x: number; y: number };
 
 /** A review in a full-screen popup: every page in one scrolling column with its markers, and the score and checklist beside it. */
-export default function FocusView({ title, urls, marks, hot, setHot, target, onClose, aside }: {
-  title: string; urls: string[]; marks: FocusMark[]; hot: number | null; setHot: (i: number | null) => void;
+export default function FocusView({ title, meta, chip, urls, marks, hot, setHot, target, onClose, aside }: {
+  title: string; meta: string; chip: React.ReactNode; urls: string[]; marks: FocusMark[]; hot: number | null; setHot: (i: number | null) => void;
   target: { i: number; n: number } | null; onClose: () => void; aside: React.ReactNode;
 }) {
   const { t } = useLang();
@@ -33,8 +33,11 @@ export default function FocusView({ title, urls, marks, hot, setHot, target, onC
   return createPortal(
     <div className="ai-focus" role="dialog" aria-modal="true" aria-label={title}>
       <div className="ai-focus-bar">
-        <b title={title}>{title}</b>
-        <span className="muted">{t(urls.length === 1 ? '{n} page' : '{n} pages', { n: urls.length })}</span>
+        {chip}
+        <div className="ai-focus-title">
+          <b title={title}>{title}</b>
+          <span className="muted">{[meta, t(urls.length === 1 ? '{n} page' : '{n} pages', { n: urls.length })].filter(Boolean).join(' · ')}</span>
+        </div>
         <button onClick={onClose} autoFocus>{t('Close')}</button>
       </div>
       <div className="ai-focus-body">

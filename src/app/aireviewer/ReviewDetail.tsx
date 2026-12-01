@@ -84,7 +84,7 @@ export default function ReviewDetail({ r, imageUrl, footer, price }: { r: Review
       </button>
       {body}
       {footer}
-      {focus && <FocusView title={r.filename} urls={urls} marks={marks} hot={hot} setHot={setHot} target={target} onClose={() => setFocus(false)} aside={<div className="ai-detail">{body}</div>} />}
+      {focus && <FocusView title={r.filename} meta={[[r.clientName, r.categoryName].filter(Boolean).join(' · '), r.uploadedBy && t('by {name}', { name: r.uploadedBy }), r.createdAt && new Date(r.createdAt).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), used].filter(Boolean).join(' · ')} chip={<span className={`ai-verdict ${v.cls}`}>{r.score} · {v.short}</span>} urls={urls} marks={marks} hot={hot} setHot={setHot} target={target} onClose={() => setFocus(false)} aside={<div className="ai-detail">{body}</div>} />}
     </div>
   );
 }
