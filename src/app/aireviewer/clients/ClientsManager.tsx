@@ -129,7 +129,7 @@ export default function ClientsManager({ clients, selectedId }: { clients: AiCli
               {client.general && (
                 <div className="ai-card">
                   <div className="ai-h"><span>{t('Reference for the AI')}</span></div>
-                  <p className="muted" style={{ fontSize: 12, margin: '4px 0 8px' }}>{t('Guidance the AI reads with every review of this list: rules, legal notes, and checks that cannot be a pass or fail line. It is not graded.')}</p>
+                  <p className="muted" style={{ fontSize: 13, margin: '4px 0 8px' }}>{t('Guidance the AI reads with every review of this list: rules, legal notes, and checks that cannot be a pass or fail line. It is not graded.')}</p>
                   <form action={saveAiReference} key={client.notes ?? ''}>
                     <input type="hidden" name="id" value={client.id} />
                     <textarea className="input" name="reference" rows={10} defaultValue={client.notes ?? ''} aria-label={t('Reference for the AI')} style={{ width: '100%', fontFamily: 'inherit' }} />

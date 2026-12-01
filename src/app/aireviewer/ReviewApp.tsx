@@ -259,8 +259,8 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
                 </select>
               </label>
             )}
-            {client && !cats.length && <p className="muted" style={{ fontSize: 12 }}>{t('No media types for this review type yet. Add them under Review Criteria.')}</p>}
-            {!shared && !ownClients.length && <p className="muted" style={{ fontSize: 12 }}>{t('No clients yet. Add one under Review Criteria to save a checklist per client.')}</p>}
+            {client && !cats.length && <p className="muted" style={{ fontSize: 13 }}>{t('No media types for this review type yet. Add them under Review Criteria.')}</p>}
+            {!shared && !ownClients.length && <p className="muted" style={{ fontSize: 13 }}>{t('No clients yet. Add one under Review Criteria to save a checklist per client.')}</p>}
           </div>
 
           <div className="ai-card">
@@ -275,7 +275,7 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
               <input className="input" value={newCrit} onChange={(e) => setNewCrit(e.target.value)} placeholder={t('Add a criterion')} aria-label={t('Add a criterion')} />
               <button className="btn">{t('Add')}</button>
             </form>
-            <p className="muted" style={{ fontSize: 12 }}>{t('Changes here apply to this batch only. Save them for good under Review Criteria.')}</p>
+            <p className="muted" style={{ fontSize: 13 }}>{t('Changes here apply to this batch only. Save them for good under Review Criteria.')}</p>
           </div>
 
           <div className="ai-card ai-usage">
@@ -383,7 +383,7 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
             {picker.set.sources.map((s, si) => (
               <section key={s.token} className="ai-picksrc">
                 <div className="ai-picksrc-h"><b title={s.name}>{s.name}</b><span className="muted">{t(s.pages === 1 ? '{n} page' : '{n} pages', { n: s.pages })}</span></div>
-                {s.capped && <p className="muted" style={{ fontSize: 12 }}>{t('Showing the first {n} pages of this PDF.', { n: s.thumbs.length })}</p>}
+                {s.capped && <p className="muted" style={{ fontSize: 13 }}>{t('Showing the first {n} pages of this PDF.', { n: s.thumbs.length })}</p>}
                 <div className="ai-pickgrid">
                   {s.thumbs.map((th, page) => {
                     const on = picker.set!.picks.some((p) => p.si === si && p.page === page);
