@@ -19,7 +19,7 @@ export default function CarouselAsk({ n, setN, dropped, onConfirm, onCancel }: {
         <input type="number" min={2} max={CAROUSEL_MAX} value={n} onChange={(e) => setN(clamp(Number(e.target.value)))} aria-label={t('Images per review')} />
         <button type="button" onClick={() => setN(clamp(n + 1))} disabled={n >= CAROUSEL_MAX} aria-label={t('More images')}>+</button>
       </div>
-      <p className="muted ai-ask-note">{dropped ? t('{a} images dropped. They will be split into groups of {n}.', { a: dropped, n }) : t('Between 2 and {max} images.', { max: CAROUSEL_MAX })}</p>
+      <p className="muted ai-ask-note">{dropped === 1 ? t('1 image dropped.') : dropped ? t('{a} images dropped. They will be split into groups of {n}.', { a: dropped, n }) : t('Between 2 and {max} images.', { max: CAROUSEL_MAX })}</p>
       <div className="head-actions" style={{ justifyContent: 'flex-end' }}>
         <button type="button" className="btn-ghost" onClick={onCancel}>{t('Cancel')}</button>
         <button type="button" className="btn btn-primary" onClick={onConfirm} autoFocus>{dropped ? t('Add images') : t('Choose images')}</button>

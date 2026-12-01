@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AI_IMAGE_TYPES, AI_KINDS, CAROUSEL_MAX, GENERAL, AI_MAX_IMAGE_MB, KIND_RULES, isCarousel, isKind, type Kind, type Verdict } from '@/lib/aiShared';
 import CarouselAsk from './CarouselAsk';
+import CarouselShort from './CarouselShort';
 import AiNav from './AiNav';
 import AiStatus from './AiStatus';
 import ClientIcon from './ClientIcon';
@@ -67,6 +68,8 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
   const [ask, setAsk] = useState<{ mode: 'pick' | 'folder' | 'drop'; files: File[] } | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const groupN = useRef(3);
+  const held = useRef<File[]>([]); // images kept while more are being added to a short carousel
+  const [few, setFew] = useState<File[] | null>(null); // a carousel with fewer images than it is set to hold, waiting for the person to decide
   const itemsRef = useRef<Item[]>([]);
   itemsRef.current = items;
   const fileInput = useRef<HTMLInputElement>(null);
@@ -95,6 +98,12 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
     setCriteria([...client.base.filter((c) => c.kind === kind).map((c) => c.text), ...(category?.criteria.map((c) => c.text) ?? [])]);
   }, [clientId, categoryId, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => itemsRef.current.forEach((i) => URL.revokeObjectURL(i.url)), []);
+  useEffect(() => { // closing the file dialog without choosing anything forgets the images that were being added to
+    const el = fileInput.current;
+    const forget = () => { held.current = []; };
+    el?.addEventListener('cancel', forget);
+    return () => el?.removeEventListener('cancel', forget);
+  }, []);
 
   const patch = (id: string, p: Partial<Item>) => setItems((cur) => cur.map((i) => (i.id === id ? { ...i, ...p } : i)));
   function clearAll() { itemsRef.current.forEach((i) => URL.revokeObjectURL(i.url)); setItems([]); setSelected(null); setPicking(null); }
@@ -150,19 +159,33 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
   // ----- carousel: several images, reviewed together as one post -----
   const MB = 1024 * 1024;
   const byName = (a: File, b: File) => a.name.localeCompare(b.name, undefined, { numeric: true });
-  function askAbout(mode: 'pick' | 'folder' | 'drop', files: File[] = []) { setAsk({ mode, files }); }
+  function askAbout(mode: 'pick' | 'folder' | 'drop', files: File[] = []) { held.current = []; setAsk({ mode, files }); }
   function confirmAsk() {
     if (!ask) return;
     try { localStorage.setItem('ai_carousel_n', String(carouselN)); } catch { /* storage unavailable */ }
     groupN.current = carouselN;
     const a = ask;
     setAsk(null);
-    if (a.mode === 'drop') addCarousel(a.files, carouselN);
+    if (a.mode === 'drop') receive(a.files, carouselN);
     else (a.mode === 'folder' ? folderInput : fileInput).current?.click(); // still inside the click, so the browser allows the file dialog
   }
   function chosen(files: File[], folder = false) {
-    if (isCar) addCarousel(folder ? [...files].sort(byName) : files, groupN.current);
-    else addFiles(files);
+    const had = held.current;
+    held.current = [];
+    if (!isCar) { addFiles(files); return; }
+    const seen = new Set(had.map((f) => `${f.name}:${f.size}:${f.lastModified}`));
+    receive([...had, ...(folder ? [...files].sort(byName) : files).filter((f) => !seen.has(`${f.name}:${f.size}:${f.lastModified}`))], groupN.current);
+  }
+  /** Images for a carousel. If they would fill less than one whole review, ask before going on. */
+  function receive(files: File[], n: number) {
+    const imgs = files.filter((f) => AI_IMAGE_TYPES.includes(f.type));
+    if (imgs.length > 0 && imgs.length < n) setFew(imgs);
+    else addCarousel(files, n);
+  }
+  function addMore() {
+    held.current = few ?? []; // the file dialog is opened inside this click, and what was chosen is added to
+    setFew(null);
+    fileInput.current?.click();
   }
   function addCarousel(files: File[], n: number) {
     const imgs = files.filter((f) => AI_IMAGE_TYPES.includes(f.type));
@@ -481,6 +504,8 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
           </aside>
         </>
       )}
+
+      {few && <CarouselShort have={few.length} want={groupN.current} onMore={addMore} onContinue={() => { const f = few; setFew(null); addCarousel(f, f.length); }} onCancel={() => setFew(null)} />}
 
       {ask && <CarouselAsk n={carouselN} setN={setCarouselN} dropped={ask.mode === 'drop' ? ask.files.length : 0} onConfirm={confirmAsk} onCancel={() => setAsk(null)} />}
 

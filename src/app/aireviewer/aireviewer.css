@@ -276,3 +276,6 @@
 .ai-sbtns button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 15px; cursor: pointer; }
 .ai-sbtns button:disabled { opacity: .3; cursor: default; }
 .ai-sbtns button.del:hover { background: var(--fails); border-color: var(--fails); color: #fff; }
+.ai-short-count { display: flex; justify-content: center; gap: 8px; margin: 14px 0 18px; }
+.ai-short-count i { width: 34px; height: 34px; border-radius: 8px; border: 2px dashed var(--line-2); }
+.ai-short-count i.on { border-style: solid; border-color: var(--ready); background: color-mix(in srgb, var(--ready) 22%, transparent); }
