@@ -5,6 +5,7 @@ import FocusView from './FocusView';
 import { useLang } from './Lang';
 import type { ReviewView } from './types';
 import { useReviewText } from './useReviewText';
+import { countText } from './units';
 import { usageText, type Price } from './usage';
 
 const ICON = { pass: '✓', warn: '!', fail: '✕' } as const;
@@ -80,11 +81,11 @@ export default function ReviewDetail({ r, imageUrl, footer, price }: { r: Review
         </div>
       </div>
       <button className="btn ai-focusbtn" onClick={() => openAt(null)}>
-        {urls.length > 1 ? t('Open focus view · {n} pages', { n: urls.length }) : t('Open focus view')}
+        {urls.length > 1 ? `${t('Open focus view')} · ${countText(t, r.kind, urls.length)}` : t('Open focus view')}
       </button>
       {body}
       {footer}
-      {focus && <FocusView title={r.filename} meta={[[r.clientName, r.categoryName].filter(Boolean).join(' · '), r.uploadedBy && t('by {name}', { name: r.uploadedBy }), r.createdAt && new Date(r.createdAt).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), used].filter(Boolean).join(' · ')} chip={<span className={`ai-verdict ${v.cls}`}>{r.score} · {v.short}</span>} urls={urls} marks={marks} hot={hot} setHot={setHot} target={target} onClose={() => setFocus(false)} aside={<div className="ai-detail">{body}</div>} />}
+      {focus && <FocusView kind={r.kind} title={r.filename} meta={[[r.clientName, r.categoryName].filter(Boolean).join(' · '), r.uploadedBy && t('by {name}', { name: r.uploadedBy }), r.createdAt && new Date(r.createdAt).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), used].filter(Boolean).join(' · ')} chip={<span className={`ai-verdict ${v.cls}`}>{r.score} · {v.short}</span>} urls={urls} marks={marks} hot={hot} setHot={setHot} target={target} onClose={() => setFocus(false)} aside={<div className="ai-detail">{body}</div>} />}
     </div>
   );
 }

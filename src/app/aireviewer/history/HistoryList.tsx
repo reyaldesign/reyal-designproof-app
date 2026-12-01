@@ -9,6 +9,7 @@ import { useLang } from '../Lang';
 import ReviewDetail from '../ReviewDetail';
 import { deleteAiReview, setAiVerdict } from '../actions';
 import type { ReviewView } from '../types';
+import { countText } from '../units';
 import { usageText, type Price } from '../usage';
 
 export type HistoryRow = ReviewView & { createdAt: string };
@@ -86,7 +87,7 @@ export default function HistoryList({ rows, price }: { rows: HistoryRow[]; price
               return (
                 <button key={r.id} className="ai-row" onClick={() => setOpen(r.id)}>
                   <span className="ai-rthumb"><img src={`/aireviewer/img/${r.imageFile}?w=320`} alt="" loading="lazy" /></span>
-                  <span className="ai-rmain"><b>{r.filename}</b><span className="muted ai-rclient">{r.clientName && <ClientIcon name={r.clientName} logo={r.clientLogo} size={16} />}{[r.clientName, r.categoryName].filter(Boolean).join(' · ') || t('No client')}<span className="ai-kindbadge">{t(AI_KINDS.find((k) => k.key === (r.kind ?? 'social'))?.label ?? 'Social media')}</span>{(r.pages?.length ?? 0) > 1 && <span>{t('{n} pages', { n: r.pages!.length })}</span>}</span><span className="muted ai-rclient">{[t('by {name}', { name: r.uploadedBy || t('Unknown') }), usageText(t, r.inputTokens ?? 0, r.outputTokens ?? 0, price)].join(' · ')}</span></span>
+                  <span className="ai-rmain"><b>{r.filename}</b><span className="muted ai-rclient">{r.clientName && <ClientIcon name={r.clientName} logo={r.clientLogo} size={16} />}{[r.clientName, r.categoryName].filter(Boolean).join(' · ') || t('No client')}<span className="ai-kindbadge">{t(AI_KINDS.find((k) => k.key === (r.kind ?? 'social'))?.label ?? 'Social media')}</span>{(r.pages?.length ?? 0) > 1 && <span>{countText(t, r.kind, r.pages!.length)}</span>}</span><span className="muted ai-rclient">{[t('by {name}', { name: r.uploadedBy || t('Unknown') }), usageText(t, r.inputTokens ?? 0, r.outputTokens ?? 0, price)].join(' · ')}</span></span>
                   <span className={`ai-verdict ${v.cls}`}>{r.score} · {v.short}</span>
                   <span className="ago">{new Date(r.createdAt).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}</span>
                 </button>

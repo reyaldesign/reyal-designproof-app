@@ -29,6 +29,9 @@ export const KIND_RULES: Record<Kind, { pdf: boolean; maxFileMb: number; maxPage
   website: { pdf: true, maxFileMb: 250, maxPages: 10 },
   menu: { pdf: true, maxFileMb: 250, maxPages: 20 },
 };
+/** A Social media media type named Carousel is reviewed as one post made of several images, in order. */
+export const CAROUSEL_MAX = 10;
+export const isCarousel = (name?: string | null) => /carousel|carrusel/i.test(name ?? '');
 /** A very tall page is cut into overlapping slices for the AI. This caps all the slices of one review. */
 export const AI_MAX_SLICES = 30;
 

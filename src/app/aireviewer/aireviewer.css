@@ -254,3 +254,25 @@
   .ai-row { grid-template-columns: 52px minmax(0, 1fr); gap: 6px 12px; }
   .ai-row .ai-verdict, .ai-row .ago { grid-column: 2; justify-self: start; }
 }
+
+/* Carousel: the "how many images" popup and the arrange panel. */
+.ai-ask { max-width: min(440px, 92vw); }
+.ai-ask p { font-size: 13px; line-height: 1.45; }
+.ai-stepper { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 14px 0 6px; }
+.ai-stepper button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 700 22px/1 var(--sans); cursor: pointer; }
+.ai-stepper button:disabled { opacity: .35; cursor: default; }
+.ai-stepper input { width: 84px; height: 56px; text-align: center; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 800 28px/1 var(--display); -moz-appearance: textfield; }
+.ai-stepper input::-webkit-outer-spin-button, .ai-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ai-ask-note { text-align: center; margin: 6px 0 14px; }
+.ai-arrange-hint { padding: 0 20px; margin: 6px 0 10px; font-size: 13px; }
+.ai-slides { list-style: none; margin: 0; padding: 0 20px 24px; display: grid; gap: 8px; }
+.ai-slides li { display: grid; grid-template-columns: 28px 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); cursor: grab; }
+.ai-slides li.drag { opacity: .45; }
+.ai-slides li:hover { border-color: var(--line-2); }
+.ai-slides img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: #000; }
+.ai-slides b { font: 600 13px/1.25 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-sn { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-3); font: 800 13px/1 var(--display); }
+.ai-sbtns { display: flex; gap: 4px; }
+.ai-sbtns button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 15px; cursor: pointer; }
+.ai-sbtns button:disabled { opacity: .3; cursor: default; }
+.ai-sbtns button.del:hover { background: var(--fails); border-color: var(--fails); color: #fff; }
