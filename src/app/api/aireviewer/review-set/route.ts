@@ -3,6 +3,7 @@ import { TOKEN_RE, UploadError, renderPages, sliceCount, sliceTall, type Rendere
 import { AI_MAX_SLICES, KIND_RULES, isKind, type Check, type PageRef } from '@/lib/aiShared';
 import { recordReviewOutcome } from '@/lib/aiStatus';
 import { saveAiImage } from '@/lib/aiStorage';
+import { getMe } from '@/lib/access';
 import { db } from '@/lib/db';
 
 type In = {
@@ -69,6 +70,7 @@ export async function POST(req: Request) {
     for (const r of pageImgs) files.push({ file: await saveAiImage(r.buf, 'image/jpeg'), w: r.w, h: r.h });
     const saved = await db.aiReview.create({
       data: {
+        uploadedBy: (await getMe())?.name ?? null,
         clientId: client?.id ?? null, clientName: client?.name ?? null,
         categoryId: category?.id ?? null, categoryName: category?.name ?? null,
         kind, originalFilename: String(body.name || 'Review').slice(0, 200), imageFile: files[0].file, pages: JSON.stringify(files),
@@ -78,7 +80,7 @@ export async function POST(req: Request) {
       },
     });
     recordReviewOutcome(true);
-    return Response.json({ id: saved.id, imageFile: files[0].file, pages: files, kind, ...result, checks, inputTokens, outputTokens });
+    return Response.json({ id: saved.id, imageFile: files[0].file, pages: files, kind, ...result, checks, inputTokens, outputTokens, uploadedBy: saved.uploadedBy });
   } catch (e) {
     if (e instanceof UploadError) return Response.json({ error: e.message }, { status: e.status });
     const message = e instanceof AiFailure ? e.message : 'Something went wrong while reviewing this file.';

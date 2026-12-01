@@ -8,6 +8,7 @@ import ClientIcon from './ClientIcon';
 import { useLang } from './Lang';
 import ReviewDetail from './ReviewDetail';
 import type { AiClientLite, ReviewView } from './types';
+import { usageText } from './usage';
 
 // Website and Food Menu files are uploaded first (they can be big PDFs), then their pages are picked and reviewed as one.
 type Source = { token: string; name: string; pages: number; thumbs: string[]; capped: boolean };
@@ -162,7 +163,7 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
     const review: ReviewView = {
       id: data.id, imageFile: data.imageFile, filename: item.file.name, score: data.score, verdict: data.verdict,
       summary: data.summary, actionItems: data.actionItems, checks: data.checks, clientName: client?.name, categoryName: category?.name,
-      kind, pages: data.pages,
+      kind, pages: data.pages, uploadedBy: data.uploadedBy, inputTokens: data.inputTokens, outputTokens: data.outputTokens,
     };
     patch(id, { status: 'done', review, inTok: data.inputTokens, outTok: data.outputTokens });
   }
@@ -337,6 +338,7 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
                       {i.status === 'reviewing' && <span className="muted">{t('Reviewing…')}</span>}
                       {i.status === 'error' && <span className="ai-err">{msg(i.error ?? '')}</span>}
                       {i.review && v && <span className={`ai-verdict ${v.cls}`}>{i.review.score} · {v.short}</span>}
+                      {i.review && <span className="muted ai-tmeta">{[i.review.uploadedBy && t('by {name}', { name: i.review.uploadedBy }), usageText(t, i.inTok ?? 0, i.outTok ?? 0, price)].filter(Boolean).join(' · ')}</span>}
                     </span>
                     {i.status === 'error' && !i.preError && (
                       <span className="ai-retry" role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); reviewOne(i.id); }}>{t('Retry')}</span>
@@ -363,7 +365,7 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
           <div className="ai-scrim" onClick={() => setSelected(null)} />
           <aside className="ai-panel" role="dialog" aria-label={t('Review detail')}>
             <div className="ai-panel-top"><span>{t('Review')}</span><button onClick={() => setSelected(null)}>{t('Close')}</button></div>
-            <ReviewDetail r={sel.review} imageUrl={sel.url} />
+            <ReviewDetail r={sel.review} imageUrl={sel.url} price={price} />
           </aside>
         </>
       )}

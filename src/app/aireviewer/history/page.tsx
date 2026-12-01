@@ -16,7 +16,9 @@ export default async function HistoryPage() {
     actionItems: parse<string[]>(r.actionItems, []), checks: parse<Check[]>(r.checks, []),
     es: parse<{ es?: HistoryRow['es'] }>(r.translations, {}).es ?? null,
     kind: isKind(r.kind) ? r.kind : 'social', pages: parse<PageRef[]>(r.pages, []),
+    uploadedBy: r.uploadedBy, inputTokens: r.inputTokens, outputTokens: r.outputTokens,
     clientName: r.clientName, clientLogo: r.client?.logoFile ?? null, categoryName: r.categoryName, createdAt: r.createdAt.toISOString(),
   }));
-  return <HistoryList rows={data} />;
+  const price = { in: Number(process.env.PRICE_PER_MTOK_INPUT || 2.0), out: Number(process.env.PRICE_PER_MTOK_OUTPUT || 10.0) };
+  return <HistoryList rows={data} price={price} />;
 }

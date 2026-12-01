@@ -1,5 +1,5 @@
 /* AI Reviewer screens. Uses the studio tokens (set on .studio) and adds the review-specific pieces. */
-.ai-page { --ready: #3ddc97; --needs: #ffd308; --fails: #ff5c6c; }
+.ai-page, .ai-focus { --ready: #3ddc97; --needs: #ffd308; --fails: #ff5c6c; }
 @keyframes ai-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes ai-spin { to { transform: rotate(360deg); } }
 @keyframes ai-panel { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -213,18 +213,32 @@
 .ai-pk img { width: 100%; height: 130px; object-fit: cover; object-position: top; border-radius: 6px; background: #fff; }
 .ai-pk.on { border-color: var(--ready); color: #fff; }
 .ai-pk i { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ready); color: #09090b; font-style: normal; font-weight: 800; font-size: 12px; }
-.ai-pager { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 0 10px; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; }
-.ai-pager > button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font-size: 16px; cursor: pointer; }
-.ai-pager > button:disabled { opacity: .35; cursor: default; }
-.ai-pdots { display: flex; gap: 4px; flex-wrap: wrap; }
-.ai-pdots button { min-width: 26px; height: 26px; padding: 0 6px; border-radius: 99px; border: 1px solid var(--line-2); background: none; color: var(--muted); font: 700 11px/1 var(--sans); cursor: pointer; }
-.ai-pdots button.on { background: var(--surface-3); color: #fff; }
-.ai-pdots button.has::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: var(--fails); }
 .ai-kindbadge { display: inline-block; padding: 2px 8px; border-radius: 99px; background: var(--surface-3); color: var(--ink-2); font: 700 10px/1.6 var(--sans); letter-spacing: .04em; text-transform: uppercase; }
 /* a page of a Website or Food Menu review is shown at full panel width and scrolls, so small text stays readable */
-.ai-shot.tall { display: block; max-height: 560px; overflow: auto; padding: 8px; }
-.ai-shot.tall .ai-shot-in { display: block; width: 100%; }
-.ai-shot.tall .ai-shot-in img { max-width: 100%; max-height: none; width: 100%; height: auto; }
 .ai-kindtabs { max-width: 420px; }
 .ai-rclient .ai-kindbadge { margin-left: 8px; }
 .ai-sidelabel{font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin:10px 4px 0}
+
+/* Focus view: a review full screen, every page in one scrolling column with the score and checklist beside it. */
+.ai-tmeta { font-size: 11px; line-height: 1.3; }
+.ai-focusbtn { justify-self: start; }
+.ai-focus { position: fixed; inset: 0; z-index: 90; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg, #0b0b0d); animation: ai-fade .2s ease; }
+.ai-focus-bar { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.ai-focus-bar b { flex: 1; min-width: 0; font: 700 15px/1.2 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-focus-bar button { padding: 8px 16px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 600 13px/1 var(--sans); cursor: pointer; }
+.ai-focus-bar button:hover { background: var(--surface-3); color: #fff; }
+.ai-focus-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); min-height: 0; }
+.ai-focus-pages { overflow-y: auto; padding: 24px; display: grid; gap: 28px; align-content: start; justify-items: center; scroll-behavior: smooth; }
+.ai-fpage { margin: 0; width: min(100%, 980px); display: grid; gap: 8px; }
+.ai-fpage figcaption { font: 700 12px/1 var(--sans); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+.ai-fshot { position: relative; line-height: 0; border-radius: 8px; overflow: visible; box-shadow: 0 6px 28px rgba(0,0,0,.45); }
+.ai-fshot img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.ai-focus-aside { overflow-y: auto; border-left: 1px solid var(--line); background: var(--surface); }
+.ai-mark.pulse { animation: ai-pulse 1.1s ease 2; z-index: 3; }
+@keyframes ai-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,.7), 0 2px 8px rgba(0,0,0,.5); } 50% { box-shadow: 0 0 0 14px rgba(255,255,255,0), 0 2px 8px rgba(0,0,0,.5); } }
+@media (max-width: 860px) {
+  .ai-focus-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .ai-focus-pages { overflow: visible; padding: 14px; }
+  .ai-focus-aside { overflow: visible; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: reduce) { .ai-focus, .ai-mark.pulse { animation-duration: .01ms !important; } .ai-focus-pages { scroll-behavior: auto; } }

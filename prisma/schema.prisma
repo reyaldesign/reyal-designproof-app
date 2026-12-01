@@ -175,6 +175,7 @@ model AiReview {
   translations     String      @default("{}") // JSON: { es: { summary, actionItems, checks: [{ criterion, comment }] } }, made on first view in Spanish
   kind             String      @default("social") // social | website | menu
   pages            String      @default("[]") // JSON array of { file, w, h }: every page image of a multi-page review, in order
+  uploadedBy       String? // name of the person who ran the review, copied so History stays readable if they are removed
   client           AiClient?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
   category         AiCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
