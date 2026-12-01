@@ -1,6 +1,7 @@
 import { AI_IMAGE_TYPES, AI_MAX_IMAGE_MB, AiFailure, refuseAi, reviewImages, prepareForClaude, withSlot } from '@/lib/ai';
 import { saveAiImage } from '@/lib/aiStorage';
 import { recordReviewOutcome } from '@/lib/aiStatus';
+import { getMe } from '@/lib/access';
 import { db } from '@/lib/db';
 
 /** Reviews one image. The page calls this once per image, so a batch shows live progress. */
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     const imageFile = await saveAiImage(original, file.type);
     const saved = await db.aiReview.create({
       data: {
+        uploadedBy: (await getMe())?.name ?? null,
         clientId: client?.id ?? null, clientName: client?.name ?? null,
         categoryId: category?.id ?? null, categoryName: category?.name ?? null,
         originalFilename: (file.name || 'image').slice(0, 200), imageFile,
@@ -38,7 +40,7 @@ export async function POST(req: Request) {
       },
     });
     recordReviewOutcome(true);
-    return Response.json({ id: saved.id, imageFile, ...result, inputTokens, outputTokens });
+    return Response.json({ id: saved.id, imageFile, ...result, inputTokens, outputTokens, uploadedBy: saved.uploadedBy });
   } catch (e) {
     // Nothing was judged, so nothing is saved. The message is shown on that image in the batch.
     const message = e instanceof AiFailure ? e.message : 'Something went wrong while reviewing this image.';

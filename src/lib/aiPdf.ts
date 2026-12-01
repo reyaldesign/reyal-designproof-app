@@ -77,7 +77,7 @@ export async function discard(token: string) {
   await unlink(bin(token)).catch(() => {});
 }
 
-async function isPdf(token: string) {
+export async function isPdf(token: string) {
   const fh = await open(bin(token), 'r');
   try { const b = Buffer.alloc(5); await fh.read(b, 0, 5, 0); return b.toString('latin1') === '%PDF-'; } finally { await fh.close(); }
 }

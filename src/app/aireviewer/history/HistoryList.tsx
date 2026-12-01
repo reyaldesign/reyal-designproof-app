@@ -9,6 +9,8 @@ import { useLang } from '../Lang';
 import ReviewDetail from '../ReviewDetail';
 import { deleteAiReview, setAiVerdict } from '../actions';
 import type { ReviewView } from '../types';
+import { countText } from '../units';
+import { usageText, type Price } from '../usage';
 
 export type HistoryRow = ReviewView & { createdAt: string };
 type Filter = 'all' | Verdict;
@@ -20,18 +22,20 @@ const dayLabel = (iso: string, tr: (s: string) => string, locale: string) => {
   return d.toDateString() === t.toDateString() ? tr('Today') : d.toDateString() === y.toDateString() ? tr('Yesterday') : d.toLocaleDateString(locale, { weekday: 'long', month: 'short', day: 'numeric' });
 };
 
-export default function HistoryList({ rows }: { rows: HistoryRow[] }) {
+export default function HistoryList({ rows, price }: { rows: HistoryRow[]; price: Price }) {
   const { t, verdict, locale } = useLang();
   const [status, setStatus] = useState<Filter>('all');
   const [client, setClient] = useState('');
   const [category, setCategory] = useState('');
+  const [who, setWho] = useState('');
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<'' | Kind>('');
   const [open, setOpen] = useState<string | null>(null);
 
   const clients = useMemo(() => [...new Set(rows.map((r) => r.clientName).filter((x): x is string => !!x))].sort(), [rows]);
+  const people = useMemo(() => [...new Set(rows.map((r) => r.uploadedBy).filter((x): x is string => !!x))].sort(), [rows]);
   const categories = useMemo(() => [...new Set(rows.filter((r) => !client || r.clientName === client).map((r) => r.categoryName).filter((x): x is string => !!x))].sort(), [rows, client]);
-  const shown = rows.filter((r) => (status === 'all' || r.verdict === status) && (!kind || (r.kind ?? 'social') === kind) && (!client || r.clientName === client) && (!category || r.categoryName === category) && (!q.trim() || r.filename.toLowerCase().includes(q.trim().toLowerCase())));
+  const shown = rows.filter((r) => (status === 'all' || r.verdict === status) && (!kind || (r.kind ?? 'social') === kind) && (!client || r.clientName === client) && (!who || r.uploadedBy === who) && (!category || r.categoryName === category) && (!q.trim() || r.filename.toLowerCase().includes(q.trim().toLowerCase())));
   const groups = shown.reduce<Record<string, HistoryRow[]>>((acc, r) => { (acc[dayLabel(r.createdAt, t, locale)] ??= []).push(r); return acc; }, {});
   const sel = rows.find((r) => r.id === open);
 
@@ -63,6 +67,12 @@ export default function HistoryList({ rows }: { rows: HistoryRow[] }) {
           <option value="">{t('All media types')}</option>
           {categories.map((c) => <option key={c}>{c}</option>)}
         </select>
+        {people.length > 0 && (
+          <select className="input ai-sel" value={who} onChange={(e) => setWho(e.target.value)} aria-label={t('Uploaded by')}>
+            <option value="">{t('All people')}</option>
+            {people.map((p) => <option key={p}>{p}</option>)}
+          </select>
+        )}
         <label className="search"><input type="search" placeholder={t('Search file names')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('Search file names')} /></label>
       </div>
 
@@ -77,7 +87,7 @@ export default function HistoryList({ rows }: { rows: HistoryRow[] }) {
               return (
                 <button key={r.id} className="ai-row" onClick={() => setOpen(r.id)}>
                   <span className="ai-rthumb"><img src={`/aireviewer/img/${r.imageFile}?w=320`} alt="" loading="lazy" /></span>
-                  <span className="ai-rmain"><b>{r.filename}</b><span className="muted ai-rclient">{r.clientName && <ClientIcon name={r.clientName} logo={r.clientLogo} size={16} />}{[r.clientName, r.categoryName].filter(Boolean).join(' · ') || t('No client')}<span className="ai-kindbadge">{t(AI_KINDS.find((k) => k.key === (r.kind ?? 'social'))?.label ?? 'Social media')}</span>{(r.pages?.length ?? 0) > 1 && <span>{t('{n} pages', { n: r.pages!.length })}</span>}</span></span>
+                  <span className="ai-rmain"><b>{r.filename}</b><span className="muted ai-rclient">{r.clientName && <ClientIcon name={r.clientName} logo={r.clientLogo} size={16} />}{[r.clientName, r.categoryName].filter(Boolean).join(' · ') || t('No client')}<span className="ai-kindbadge">{t(AI_KINDS.find((k) => k.key === (r.kind ?? 'social'))?.label ?? 'Social media')}</span>{(r.pages?.length ?? 0) > 1 && <span>{countText(t, r.kind, r.pages!.length)}</span>}</span><span className="muted ai-rclient">{[t('by {name}', { name: r.uploadedBy || t('Unknown') }), usageText(t, r.inputTokens ?? 0, r.outputTokens ?? 0, price)].join(' · ')}</span></span>
                   <span className={`ai-verdict ${v.cls}`}>{r.score} · {v.short}</span>
                   <span className="ago">{new Date(r.createdAt).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}</span>
                 </button>
@@ -95,6 +105,7 @@ export default function HistoryList({ rows }: { rows: HistoryRow[] }) {
             <ReviewDetail
               r={sel}
               imageUrl={`/aireviewer/img/${sel.imageFile}`}
+              price={price}
               footer={
                 <div className="ai-foot">
                   <form action={setAiVerdict} className="ai-verdictform">

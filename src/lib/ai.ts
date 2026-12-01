@@ -109,8 +109,13 @@ export const MULTI_NOTE =
   'In every "location", also add an integer "image" field (1-based) naming the image that position refers to, with x and y measured inside that image, ' +
   'for example {"x": 0.4, "y": 0.2, "image": 3}.';
 
+/** Added for a carousel: the images are slides of one social media post, so they should also look like one set. */
+export const CAROUSEL_NOTE =
+  '\n\nThese images are the slides of ONE social media carousel post, in the order they will be swiped. Wherever the instructions above say "page", read "slide". ' +
+  'Also judge the slides as a set: the same colors, fonts, spacing, logo placement and style across all of them, and a clear flow from the first slide to the last.';
+
 /** One review of one or more images. Throws AiFailure with a plain-language message when nothing could be judged (so nothing is saved or billed twice). */
-export async function reviewImages(parts: { buf: Buffer; label?: string }[], criteria: string[], reference?: string | null): Promise<{ result: Omit<ReviewResult, 'checks'> & { checks: (Check & { image?: number })[] }; inputTokens: number; outputTokens: number }> {
+export async function reviewImages(parts: { buf: Buffer; label?: string }[], criteria: string[], reference?: string | null, carousel = false): Promise<{ result: Omit<ReviewResult, 'checks'> & { checks: (Check & { image?: number })[] }; inputTokens: number; outputTokens: number }> {
   const multi = parts.length > 1;
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) throw new AiFailure('ANTHROPIC_API_KEY is not set on the server. Add it to .env and restart.');
@@ -123,7 +128,7 @@ export async function reviewImages(parts: { buf: Buffer; label?: string }[], cri
     message = await anthropic.messages.stream({
       model: MODEL(),
       max_tokens: MAX_TOKENS(),
-      system: multi ? SYSTEM_PROMPT + MULTI_NOTE : SYSTEM_PROMPT,
+      system: multi ? SYSTEM_PROMPT + MULTI_NOTE + (carousel ? CAROUSEL_NOTE : '') : SYSTEM_PROMPT,
       // `temperature` is intentionally omitted: current models reject it. `effort` is the consistency lever.
       output_config: { effort: EFFORT() },
       messages: [{

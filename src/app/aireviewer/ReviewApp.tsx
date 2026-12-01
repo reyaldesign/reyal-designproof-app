@@ -1,13 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AI_IMAGE_TYPES, AI_KINDS, GENERAL, AI_MAX_IMAGE_MB, KIND_RULES, isKind, type Kind, type Verdict } from '@/lib/aiShared';
+import { AI_IMAGE_TYPES, AI_KINDS, CAROUSEL_MAX, GENERAL, AI_MAX_IMAGE_MB, KIND_RULES, isCarousel, isKind, type Kind, type Verdict } from '@/lib/aiShared';
+import CarouselAsk from './CarouselAsk';
+import CarouselShort from './CarouselShort';
 import AiNav from './AiNav';
 import AiStatus from './AiStatus';
 import ClientIcon from './ClientIcon';
 import { useLang } from './Lang';
 import ReviewDetail from './ReviewDetail';
 import type { AiClientLite, ReviewView } from './types';
+import { countText } from './units';
+import { usageText } from './usage';
 
 // Website and Food Menu files are uploaded first (they can be big PDFs), then their pages are picked and reviewed as one.
 type Source = { token: string; name: string; pages: number; thumbs: string[]; capped: boolean };
@@ -18,6 +22,7 @@ type Item = {
   review?: ReviewView; inTok?: number; outTok?: number;
   progress?: number;
   set?: { sources: Source[]; picks: Pick[] };
+  slides?: boolean; files?: File[]; short?: number; // a carousel: its images in order, and how many it was meant to have when it came out short
   checked?: boolean; // ticked to be combined into one review
 };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -59,6 +64,12 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
   const [filter, setFilter] = useState<Filter>('all');
   const [running, setRunning] = useState(false);
   const [over, setOver] = useState(false);
+  const [carouselN, setCarouselN] = useState(3);
+  const [ask, setAsk] = useState<{ mode: 'pick' | 'folder' | 'drop'; files: File[] } | null>(null);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const groupN = useRef(3);
+  const held = useRef<File[]>([]); // images kept while more are being added to a short carousel
+  const [few, setFew] = useState<File[] | null>(null); // a carousel with fewer images than it is set to hold, waiting for the person to decide
   const itemsRef = useRef<Item[]>([]);
   itemsRef.current = items;
   const fileInput = useRef<HTMLInputElement>(null);
@@ -72,8 +83,14 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
   const client = clients.find((c) => c.id === clientId);
   const cats = client?.categories.filter((c) => c.kind === kind) ?? [];
   const category = cats.find((c) => c.id === categoryId);
+  const isCar = kind === 'social' && isCarousel(category?.name); // a carousel is one post of several images, reviewed together
 
-  useEffect(() => { try { const k = localStorage.getItem('ai_kind'); if (isKind(k)) setKind(k); } catch { /* storage unavailable */ } }, []);
+  useEffect(() => {
+    try {
+      const k = localStorage.getItem('ai_kind'); if (isKind(k)) setKind(k);
+      const n = Number(localStorage.getItem('ai_carousel_n')); if (n >= 2 && n <= CAROUSEL_MAX) setCarouselN(n);
+    } catch { /* storage unavailable */ }
+  }, []);
 
   // Picking a client and a category loads the criteria for that combination: the client's shared ones first, then the category's own. Each review type has its own.
   useEffect(() => {
@@ -81,6 +98,12 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
     setCriteria([...client.base.filter((c) => c.kind === kind).map((c) => c.text), ...(category?.criteria.map((c) => c.text) ?? [])]);
   }, [clientId, categoryId, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => itemsRef.current.forEach((i) => URL.revokeObjectURL(i.url)), []);
+  useEffect(() => { // closing the file dialog without choosing anything forgets the images that were being added to
+    const el = fileInput.current;
+    const forget = () => { held.current = []; };
+    el?.addEventListener('cancel', forget);
+    return () => el?.removeEventListener('cancel', forget);
+  }, []);
 
   const patch = (id: string, p: Partial<Item>) => setItems((cur) => cur.map((i) => (i.id === id ? { ...i, ...p } : i)));
   function clearAll() { itemsRef.current.forEach((i) => URL.revokeObjectURL(i.url)); setItems([]); setSelected(null); setPicking(null); }
@@ -133,6 +156,91 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
     xhr.send(item.file);
   }
 
+  // ----- carousel: several images, reviewed together as one post -----
+  const MB = 1024 * 1024;
+  const byName = (a: File, b: File) => a.name.localeCompare(b.name, undefined, { numeric: true });
+  function askAbout(mode: 'pick' | 'folder' | 'drop', files: File[] = []) { held.current = []; setAsk({ mode, files }); }
+  function confirmAsk() {
+    if (!ask) return;
+    try { localStorage.setItem('ai_carousel_n', String(carouselN)); } catch { /* storage unavailable */ }
+    groupN.current = carouselN;
+    const a = ask;
+    setAsk(null);
+    if (a.mode === 'drop') receive(a.files, carouselN);
+    else (a.mode === 'folder' ? folderInput : fileInput).current?.click(); // still inside the click, so the browser allows the file dialog
+  }
+  function chosen(files: File[], folder = false) {
+    const had = held.current;
+    held.current = [];
+    if (!isCar) { addFiles(files); return; }
+    const seen = new Set(had.map((f) => `${f.name}:${f.size}:${f.lastModified}`));
+    receive([...had, ...(folder ? [...files].sort(byName) : files).filter((f) => !seen.has(`${f.name}:${f.size}:${f.lastModified}`))], groupN.current);
+  }
+  /** Images for a carousel. If they would fill less than one whole review, ask before going on. */
+  function receive(files: File[], n: number) {
+    const imgs = files.filter((f) => AI_IMAGE_TYPES.includes(f.type));
+    if (imgs.length > 0 && imgs.length < n) setFew(imgs);
+    else addCarousel(files, n);
+  }
+  function addMore() {
+    held.current = few ?? []; // the file dialog is opened inside this click, and what was chosen is added to
+    setFew(null);
+    fileInput.current?.click();
+  }
+  function addCarousel(files: File[], n: number) {
+    const imgs = files.filter((f) => AI_IMAGE_TYPES.includes(f.type));
+    const skipped = files.length - imgs.length;
+    const made: Item[] = [];
+    for (let i = 0; i < imgs.length; i += n) {
+      const grp = imgs.slice(i, i + n);
+      const big = grp.find((f) => f.size > rules.maxFileMb * MB);
+      if (big) { made.push({ id: uid(), file: new File([], big.name), url: BLANK, status: 'error', preError: true, error: `Over ${rules.maxFileMb} MB. Export a smaller copy.` }); continue; }
+      made.push({ id: uid(), file: new File([], grp.length > 1 ? `${grp[0].name} + ${grp.length - 1}` : grp[0].name), url: URL.createObjectURL(grp[0]), status: 'uploading', progress: 0, slides: true, files: grp, short: grp.length < n ? n : undefined });
+    }
+    if (skipped) made.push({ id: uid(), file: new File([], String(skipped)), url: '', status: 'error', error: 'Only JPG, PNG, WebP and GIF images are reviewed.' });
+    setItems((cur) => [...cur, ...made]);
+    made.filter((m) => m.status === 'uploading').forEach(uploadSlides);
+  }
+  function uploadOne(file: File, onProgress: (pct: number) => void) {
+    return new Promise<Source>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/aireviewer/upload?kind=social');
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+      xhr.onerror = () => reject(new Error('Could not reach the server. Check your connection and try again.'));
+      xhr.onload = () => {
+        if (xhr.status === 401) { window.location.href = '/login?next=/aireviewer'; return; }
+        let data: (Source & { error?: string }) | null = null;
+        try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+        if (xhr.status !== 200 || !data?.token) return reject(new Error(data?.error || 'That file could not be read.'));
+        resolve({ token: data.token, name: file.name, pages: data.pages, thumbs: data.thumbs, capped: data.capped });
+      };
+      xhr.send(file);
+    });
+  }
+  async function uploadSlides(item: Item) {
+    const files = item.files ?? [];
+    const sources: Source[] = [];
+    try {
+      for (let k = 0; k < files.length; k++) sources.push(await uploadOne(files[k], (f) => patch(item.id, { progress: Math.round(((k + f) / files.length) * 100) })));
+    } catch (e) {
+      patch(item.id, { status: 'error', error: e instanceof Error ? e.message : 'That file could not be read.', preError: true });
+      return;
+    }
+    patch(item.id, { status: 'pending', progress: undefined, files: undefined, set: { sources, picks: sources.map((_, si) => ({ si, page: 0 })) } });
+  }
+  /** Puts the images of one carousel in a new order (or drops one). The first image is the card's picture. */
+  function setSlides(id: string, sources: Source[]) {
+    if (!sources.length) { setItems((cur) => cur.filter((i) => i.id !== id)); setPicking(null); return; }
+    patch(id, { url: sources[0].thumbs[0] ?? BLANK, file: new File([], sources.length > 1 ? `${sources[0].name} + ${sources.length - 1}` : sources[0].name), set: { sources, picks: sources.map((_, si) => ({ si, page: 0 })) } });
+  }
+  function moveSlide(id: string, from: number, to: number) {
+    const it = itemsRef.current.find((i) => i.id === id);
+    if (!it?.set || to < 0 || to >= it.set.sources.length || from === to) return;
+    const next = it.set.sources.slice();
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    setSlides(id, next);
+  }
+
   async function reviewOne(id: string) {
     const item = itemsRef.current.find((i) => i.id === id);
     if (!item) return;
@@ -162,7 +270,7 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
     const review: ReviewView = {
       id: data.id, imageFile: data.imageFile, filename: item.file.name, score: data.score, verdict: data.verdict,
       summary: data.summary, actionItems: data.actionItems, checks: data.checks, clientName: client?.name, categoryName: category?.name,
-      kind, pages: data.pages,
+      kind, pages: data.pages, uploadedBy: data.uploadedBy, inputTokens: data.inputTokens, outputTokens: data.outputTokens,
     };
     patch(id, { status: 'done', review, inTok: data.inputTokens, outTok: data.outputTokens });
   }
@@ -258,8 +366,8 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
                 </select>
               </label>
             )}
-            {client && !cats.length && <p className="muted" style={{ fontSize: 12 }}>{t('No media types for this review type yet. Add them under Review Criteria.')}</p>}
-            {!shared && !ownClients.length && <p className="muted" style={{ fontSize: 12 }}>{t('No clients yet. Add one under Review Criteria to save a checklist per client.')}</p>}
+            {client && !cats.length && <p className="muted" style={{ fontSize: 13 }}>{t('No media types for this review type yet. Add them under Review Criteria.')}</p>}
+            {!shared && !ownClients.length && <p className="muted" style={{ fontSize: 13 }}>{t('No clients yet. Add one under Review Criteria to save a checklist per client.')}</p>}
           </div>
 
           <div className="ai-card">
@@ -274,7 +382,7 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
               <input className="input" value={newCrit} onChange={(e) => setNewCrit(e.target.value)} placeholder={t('Add a criterion')} aria-label={t('Add a criterion')} />
               <button className="btn">{t('Add')}</button>
             </form>
-            <p className="muted" style={{ fontSize: 12 }}>{t('Changes here apply to this batch only. Save them for good under Review Criteria.')}</p>
+            <p className="muted" style={{ fontSize: 13 }}>{t('Changes here apply to this batch only. Save them for good under Review Criteria.')}</p>
           </div>
 
           <div className="ai-card ai-usage">
@@ -292,16 +400,17 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
             className={`ai-drop ${over ? 'over' : ''}`}
             onDragOver={(e) => { e.preventDefault(); setOver(true); }}
             onDragLeave={() => setOver(false)}
-            onDrop={async (e) => { e.preventDefault(); setOver(false); addFiles(await filesFromDrop(e.dataTransfer)); }}
+            onDrop={async (e) => { e.preventDefault(); setOver(false); const dropped = await filesFromDrop(e.dataTransfer); if (isCar) askAbout('drop', dropped.filter((f) => AI_IMAGE_TYPES.includes(f.type)).sort(byName)); else addFiles(dropped); }}
           >
             <b>{isSet ? t('Drop images or PDFs here') : t('Drop images or a whole folder here')}</b>
+            {isCar && <small>{t('Carousel: you choose how many images go into each review.')}</small>}
             <small>{isSet ? t('Images and PDFs, up to {n} MB each. Maximum {p} pages per review.', { n: rules.maxFileMb, p: rules.maxPages }) : t('JPG, PNG, WebP or GIF, up to {n} MB each', { n: AI_MAX_IMAGE_MB })}</small>
             <div className="ai-droprow">
-              <button className="btn" onClick={() => fileInput.current?.click()}>{isSet ? t('Choose files') : t('Choose images')}</button>
-              <button className="btn" onClick={() => folderInput.current?.click()}>{t('Choose a folder')}</button>
+              <button className="btn" onClick={() => (isCar ? askAbout('pick') : fileInput.current?.click())}>{isSet ? t('Choose files') : t('Choose images')}</button>
+              <button className="btn" onClick={() => (isCar ? askAbout('folder') : folderInput.current?.click())}>{t('Choose a folder')}</button>
             </div>
-            <input ref={fileInput} type="file" accept={[...AI_IMAGE_TYPES, ...(isSet ? ['application/pdf'] : [])].join(',')} multiple hidden onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
-            <input ref={folderInput} type="file" hidden {...({ webkitdirectory: '', directory: '' } as object)} onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
+            <input ref={fileInput} type="file" accept={[...AI_IMAGE_TYPES, ...(isSet ? ['application/pdf'] : [])].join(',')} multiple hidden onChange={(e) => { chosen([...(e.target.files ?? [])]); e.target.value = ''; }} />
+            <input ref={folderInput} type="file" hidden {...({ webkitdirectory: '', directory: '' } as object)} onChange={(e) => { chosen([...(e.target.files ?? [])], true); e.target.value = ''; }} />
           </div>
 
           {total > 0 && (
@@ -337,6 +446,7 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
                       {i.status === 'reviewing' && <span className="muted">{t('Reviewing…')}</span>}
                       {i.status === 'error' && <span className="ai-err">{msg(i.error ?? '')}</span>}
                       {i.review && v && <span className={`ai-verdict ${v.cls}`}>{i.review.score} · {v.short}</span>}
+                      {i.review && <span className="muted ai-tmeta">{[i.review.uploadedBy && t('by {name}', { name: i.review.uploadedBy }), usageText(t, i.inTok ?? 0, i.outTok ?? 0, price)].filter(Boolean).join(' · ')}</span>}
                     </span>
                     {i.status === 'error' && !i.preError && (
                       <span className="ai-retry" role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); reviewOne(i.id); }}>{t('Retry')}</span>
@@ -344,9 +454,9 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
                   </button>
                   {i.set && i.status !== 'uploading' && (
                     <div className="ai-tctl">
-                      {i.status === 'pending' && <label className="ai-tick"><input type="checkbox" checked={!!i.checked} onChange={(e) => patch(i.id, { checked: e.target.checked })} aria-label={t('Combine into one review')} /></label>}
-                      <span className="muted">{t(i.set.picks.length === 1 ? '{n} page' : '{n} pages', { n: i.set.picks.length })}</span>
-                      {open && <button className="ai-link" onClick={() => setPicking(i.id)}>{t('Choose pages')}</button>}
+                      {i.status === 'pending' && !i.slides && <label className="ai-tick"><input type="checkbox" checked={!!i.checked} onChange={(e) => patch(i.id, { checked: e.target.checked })} aria-label={t('Combine into one review')} /></label>}
+                      <span className="muted">{countText(t, i.slides ? 'social' : kind, i.set.picks.length)}{i.short && i.status === 'pending' ? ` · ${t('expected {n}', { n: i.short })}` : ''}</span>
+                      {open && <button className="ai-link" onClick={() => setPicking(i.id)}>{i.slides ? t('Arrange images') : t('Choose pages')}</button>}
                     </div>
                   )}
                 </div>
@@ -363,12 +473,43 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
           <div className="ai-scrim" onClick={() => setSelected(null)} />
           <aside className="ai-panel" role="dialog" aria-label={t('Review detail')}>
             <div className="ai-panel-top"><span>{t('Review')}</span><button onClick={() => setSelected(null)}>{t('Close')}</button></div>
-            <ReviewDetail r={sel.review} imageUrl={sel.url} />
+            <ReviewDetail r={sel.review} imageUrl={sel.url} price={price} />
           </aside>
         </>
       )}
 
-      {picker?.set && (
+      {picker?.set && picker.slides && (
+        <>
+          <div className="ai-scrim" onClick={() => setPicking(null)} />
+          <aside className="ai-panel" role="dialog" aria-label={t('Arrange images')}>
+            <div className="ai-panel-top"><span>{t('Arrange images')}</span><button onClick={() => setPicking(null)}>{t('Close')}</button></div>
+            <div className="ai-pickbar"><b>{t('{a} of {b} images', { a: picker.set.sources.length, b: CAROUSEL_MAX })}</b></div>
+            <p className="muted ai-arrange-hint">{t('Drag to reorder, or use the arrows. The AI reads them in this order, first to last.')}</p>
+            <ol className="ai-slides">
+              {picker.set.sources.map((src, k) => (
+                <li key={src.token} draggable className={dragFrom === k ? 'drag' : ''}
+                  onDragStart={() => setDragFrom(k)} onDragEnd={() => setDragFrom(null)}
+                  onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (dragFrom !== null) moveSlide(picker.id, dragFrom, k); setDragFrom(null); }}>
+                  <span className="ai-sn">{k + 1}</span>
+                  <img src={src.thumbs[0]} alt="" />
+                  <b title={src.name}>{src.name}</b>
+                  <span className="ai-sbtns">
+                    <button onClick={() => moveSlide(picker.id, k, k - 1)} disabled={k === 0} aria-label={t('Move earlier')}>↑</button>
+                    <button onClick={() => moveSlide(picker.id, k, k + 1)} disabled={k === picker.set!.sources.length - 1} aria-label={t('Move later')}>↓</button>
+                    <button className="del" onClick={() => setSlides(picker.id, picker.set!.sources.filter((_, j) => j !== k))} aria-label={t('Remove this image')}>×</button>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        </>
+      )}
+
+      {few && <CarouselShort have={few.length} want={groupN.current} onMore={addMore} onContinue={() => { const f = few; setFew(null); addCarousel(f, f.length); }} onCancel={() => setFew(null)} />}
+
+      {ask && <CarouselAsk n={carouselN} setN={setCarouselN} dropped={ask.mode === 'drop' ? ask.files.length : 0} onConfirm={confirmAsk} onCancel={() => setAsk(null)} />}
+
+      {picker?.set && !picker.slides && (
         <>
           <div className="ai-scrim" onClick={() => setPicking(null)} />
           <aside className="ai-panel" role="dialog" aria-label={t('Choose pages')}>
@@ -381,7 +522,7 @@ export default function ReviewApp({ clients, keyConfigured, model, price }: { cl
             {picker.set.sources.map((s, si) => (
               <section key={s.token} className="ai-picksrc">
                 <div className="ai-picksrc-h"><b title={s.name}>{s.name}</b><span className="muted">{t(s.pages === 1 ? '{n} page' : '{n} pages', { n: s.pages })}</span></div>
-                {s.capped && <p className="muted" style={{ fontSize: 12 }}>{t('Showing the first {n} pages of this PDF.', { n: s.thumbs.length })}</p>}
+                {s.capped && <p className="muted" style={{ fontSize: 13 }}>{t('Showing the first {n} pages of this PDF.', { n: s.thumbs.length })}</p>}
                 <div className="ai-pickgrid">
                   {s.thumbs.map((th, page) => {
                     const on = picker.set!.picks.some((p) => p.si === si && p.page === page);

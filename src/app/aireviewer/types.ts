@@ -21,4 +21,7 @@ export type ReviewView = {
   es?: ReviewText | null; // the Spanish version, when it has already been made
   kind?: Kind;
   pages?: PageRef[]; // every page image of a multi-page review, in order. Empty for a single image.
+  uploadedBy?: string | null; // who ran the review
+  inputTokens?: number;
+  outputTokens?: number;
 };
