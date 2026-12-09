@@ -24,7 +24,7 @@ npm run dev                 # http://localhost:3100, sign in at /login
 
 1. Sign in, fill in **New proof** (title, client, optional password and expiry, images). Multi-page proofs are multiple images, or a PDF (each page is rendered to an image, up to 60 pages). Proofs are previews: images up to 10 MB each, PDFs up to 30 MB, 40 MB per upload. The form blocks bigger files with a message before sending.
 2. Open the project, copy the **Share link**, send it to the client. Set status to Sent.
-3. When the client presses Send Revision, status becomes Feedback Received and you get an email (or a console log if SMTP is not set).
+3. When the client presses Send Revision, status becomes Feedback Received and you get an email (or a console log if SMTP is not set). If `SLACK_WEBHOOK_URL` is set, the same event, and every approval, is also posted to Slack.
 4. On the project page: Resolve or Reopen each comment, and Reply. Clients see replies on their next visit.
 5. **Upload a new version** to add v2, v3. Clients switch versions from the top bar dropdown.
 6. Clients can press **Approve this version**. They read a short terms pop-up, type their name and tick the box. The version is then locked (no more comments), status becomes Approved, and the project page shows who approved and when. Use **Reopen for changes** to undo it, or upload a new version.

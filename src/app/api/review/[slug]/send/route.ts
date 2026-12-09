@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { mirrorToFigma } from '@/lib/figmaSync';
 import { isDevice, pathOf, sameSite } from '@/lib/live';
-import { notify } from '@/lib/mail';
+import { notify, slack } from '@/lib/mail';
 import { loadProject } from '@/lib/review';
 import { revisionInfo } from '@/lib/revisions';
 
@@ -96,6 +96,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   await notify(
     `${author} sent revision ${number} of ${rev.included} (${rows.length} comment${rows.length === 1 ? '' : 's'}) on ${project.client.name} / ${project.title}`,
     `${rows.map((r) => `${where(r)}: ${r.text}`).join('\n')}${marks.length ? `\n\nMarked Looks good: ${marks.map((m) => m.name).join(', ')}` : ''}\n\nSee each change marked on the ${live ? 'site' : 'design'}: ${base}/admin/${project.id}`,
+  );
+  await slack(
+    `:pencil2: ${project.client.name} / ${project.title}: ${author} sent revision ${number} of ${rev.included} (${rows.length} comment${rows.length === 1 ? '' : 's'})`,
+    `${rows.map((r) => `${where(r)}: ${r.text}`).join('\n')}\n${base}/admin/${project.id}`,
   );
   return Response.json({ ok: true, count: rows.length });
 }

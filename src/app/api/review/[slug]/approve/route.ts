@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { notify } from '@/lib/mail';
+import { notify, slack } from '@/lib/mail';
 import { loadProject } from '@/lib/review';
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -22,5 +22,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     `${project.client.name} / ${project.title} approved`,
     `${name} approved version ${body.versionNumber} (${project.versions[0].label}) and accepted the terms. No further revisions can be applied to it.\n\n${process.env.APP_URL || ''}/admin/${project.id}`,
   );
+  await slack(`:white_check_mark: ${project.client.name} / ${project.title} approved`, `${name} approved version ${body.versionNumber} (${project.versions[0].label}).\n${process.env.APP_URL || ''}/admin/${project.id}`);
   return Response.json({ ok: true });
 }
