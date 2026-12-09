@@ -99,7 +99,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   );
   await slack(
     `:pencil2: ${project.client.name} / ${project.title}: ${author} sent revision ${number} of ${rev.included} (${rows.length} comment${rows.length === 1 ? '' : 's'})`,
-    `${rows.map((r) => `${where(r)}: ${r.text}`).join('\n')}\n${base}/admin/${project.id}`,
+    `${rows.map((r) => `${r.pin ? `Comment #${r.pin} (${r.pageUrl ? pathOf(r.pageUrl) : `Page ${pageOf(r.imageId)}`})` : 'Comment (General)'}: ${r.text}`).join('\n')}\n${base}/admin/${project.id}`,
   );
   return Response.json({ ok: true, count: rows.length });
 }
