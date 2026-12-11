@@ -108,3 +108,4 @@
 .wait-out { justify-self: center; color: var(--muted); font-size: 13px; }
 .wait-out button, .wait-out a { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; text-decoration: none; }
 .wait-out button:hover, .wait-out a:hover { color: var(--ink-2); }
+.tm-hours { display: grid; gap: 6px; } .tm-hours .input { max-width: 160px; }

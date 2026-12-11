@@ -114,3 +114,12 @@ export async function preAssign(email: string, role: string): Promise<Result> {
   await note(me.email, `Pre-assigned ${e} as ${roleName(role)}`);
   return done();
 }
+
+/** Hours a person works in a week. 0 means no limit, so nothing is flagged. */
+export async function setWeeklyHours(id: string, hours: number): Promise<Result> {
+  const me = await requireTool('TEAM');
+  if (!Number.isFinite(hours) || hours < 0 || hours > 100) return { error: 'Enter hours between 0 and 100.' };
+  const u = await db.user.update({ where: { id }, data: { weeklyHours: Math.round(hours * 4) / 4 } });
+  await note(me.email, `Set ${who(u)} to ${u.weeklyHours} hours a week`);
+  return done();
+}

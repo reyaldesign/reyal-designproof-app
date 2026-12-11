@@ -195,6 +195,10 @@ model User {
   sessions     Session[]
   overrides    UserToolOverride[]
   clickup      ClickupToken?
+  timeEntries  TimeEntry[]
+  expenses     TimeExpense[]
+  weeklyHours  Float              @default(0)
+  submissions  TimeSubmission[]
 }
 
 // Each person's own ClickUp OAuth token, encrypted with a key derived from SESSION_SECRET. Deleted with the user.
@@ -318,4 +322,64 @@ model StackCost {
   notes     String   @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// One block of tracked time. endedAt is null while the timer is running (one per person). project is the ClickUp client folder name, task is a ClickUp task.
+model TimeEntry {
+  id        String    @id @default(cuid())
+  userId    String
+  project   String    @default("")
+  taskId    String    @default("")
+  taskName  String    @default("")
+  note      String    @default("")
+  tags      String    @default("")
+  startedAt DateTime
+  endedAt   DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt])
+}
+
+// Money a person spent on a client or task. day is the local calendar day, YYYY-MM-DD. amountCents is in USD.
+model TimeExpense {
+  id          String   @id @default(cuid())
+  userId      String
+  day         String
+  project     String   @default("")
+  taskId      String   @default("")
+  taskName    String   @default("")
+  description String   @default("")
+  amountCents Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, day])
+}
+
+// Small settings for the Time tool. periodStart is a Monday, YYYY-MM-DD: every pay period is 14 days from it.
+model TimeSetting {
+  key   String @id
+  value String
+}
+
+// One person's timesheet for one pay period. SUBMITTED and APPROVED lock that period's logs; RETURNED unlocks them.
+model TimeSubmission {
+  id           String    @id @default(cuid())
+  userId       String
+  periodStart  String
+  fromAt       DateTime
+  toAt         DateTime
+  status       String    @default("SUBMITTED")
+  note         String    @default("")
+  submittedAt  DateTime  @default(now())
+  reviewedAt   DateTime?
+  reviewerName String    @default("")
+  reasons      String    @default("{}")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, periodStart])
+  @@index([userId, fromAt])
 }
