@@ -4,8 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { requireTool } from '@/lib/access';
 import { db } from '@/lib/db';
 import { sendFile } from '@/lib/mail';
-import { getAnchor, lockDay, lockMsg } from './lock';
-import { MAX_ENTRY_MS, PERIOD_DAYS, centsOf, splitTags, type ExpenseInput, type TimeInput, type TimeResult } from '@/lib/timeShared';
+import { getAnchor, lockDay, lockMsg, soleReviewer } from './lock';
+import { MAX_ENTRY_MS, PERIOD_DAYS, centsOf, periodStats, splitTags, type ExpenseInput, type TimeInput, type TimeResult } from '@/lib/timeShared';
 
 const fields = (i: TimeInput) => ({
   project: String(i.project ?? '').trim().slice(0, 120),
@@ -157,6 +157,7 @@ export async function submitTimesheet(i: { periodStart: string; from: number; to
   // The period has to line up with the pay period start an admin set, so reviewers always see it.
   const apart = (Date.parse(`${i.periodStart}T00:00:00Z`) - Date.parse(`${await getAnchor()}T00:00:00Z`)) / DAY_MS;
   if (!Number.isInteger(apart) || apart % PERIOD_DAYS !== 0 || Math.abs(from - Date.parse(`${i.periodStart}T00:00:00Z`)) > 15 * 3_600_000) return { error: 'That is not a pay period.' };
+  if (Date.now() < to - 3 * DAY_MS - 12 * 3_600_000) return { error: 'You can submit from the last Friday of the pay period.' }; // an early submit would lock days that have not happened
   const mine = { userId: me.id, startedAt: { gte: new Date(from), lt: new Date(to) } };
   if (await db.timeEntry.findFirst({ where: { ...mine, endedAt: null } })) return { error: 'A timer is still running in this pay period. Stop it first.' };
   const days = [from, to - DAY_MS].map((t) => new Date(t).toISOString().slice(0, 10));
@@ -164,7 +165,14 @@ export async function submitTimesheet(i: { periodStart: string; from: number; to
   if (!logs && !spent) return { error: 'There is nothing logged in this pay period yet.' };
   // Every flagged day or week needs a reason. The page says which ones are flagged.
   const reasons: Record<string, string> = {};
-  for (const k of (i.flagged ?? []).slice(0, 40)) {
+  const weekly = (await db.user.findUnique({ where: { id: me.id }, select: { weeklyHours: true } }))?.weeklyHours ?? 0;
+  const entries = await db.timeEntry.findMany({ where: mine, select: { startedAt: true, endedAt: true } });
+  const st = periodStats(entries.map((e) => ({ start: e.startedAt.getTime(), ms: (e.endedAt?.getTime() ?? 0) - e.startedAt.getTime() })), from, PERIOD_DAYS, weekly);
+  const dayKey = (n: number) => new Date(Date.parse(`${i.periodStart}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+  const must = new Set(i.flagged ?? []); // what the page marked over, plus anything clearly over that it missed
+  st.overDays.forEach((o, n) => { if (o > 15 * 60_000) must.add(dayKey(n)); });
+  st.overWeeks.forEach((o, w) => { if (o > 15 * 60_000) must.add(`w${dayKey(w * 7)}`); });
+  for (const k of [...must].slice(0, 40)) {
     const text = String(i.reasons?.[k] ?? '').trim().slice(0, 500);
     if (!text) return { error: 'Add a reason for every day or week marked over.' };
     reasons[String(k).slice(0, 12)] = text;
@@ -185,7 +193,8 @@ export async function reviewTimesheet(i: { userId: string; periodStart: string; 
   const note = String(i.note ?? '').trim().slice(0, 1000);
   if (i.decision === 'RETURN' && !note) return { error: 'Tell them what to fix.' };
   if (i.decision === 'APPROVE' && sub.status !== 'SUBMITTED') return { error: 'Only a submitted timesheet can be approved.' };
-  await db.timeSubmission.update({ where: { id: sub.id }, data: { status: i.decision === 'APPROVE' ? 'APPROVED' : 'RETURNED', note: i.decision === 'APPROVE' ? '' : note, reviewedAt: new Date(), reviewerName: me.name || me.email } });
+  if (i.decision === 'APPROVE' && i.userId === me.id && !(await soleReviewer(me.id))) return { error: 'Another reviewer needs to approve your own timesheet.' };
+  await db.timeSubmission.update({ where: { id: sub.id }, data: { status: i.decision === 'APPROVE' ? 'APPROVED' : 'RETURNED', note: i.decision === 'APPROVE' ? '' : note, reviewedAt: new Date(), reviewerName: me.name || me.email.split('@')[0] } });
   revalidatePath('/time', 'layout');
   return { ok: true };
 }
@@ -193,7 +202,8 @@ export async function reviewTimesheet(i: { userId: string; periodStart: string; 
 export async function approveAll(periodStart: string): Promise<TimeResult> {
   const me = await requireTool('TIME_APPROVE');
   if (!ymdOk(periodStart)) return { error: 'Pick a pay period.' };
-  await db.timeSubmission.updateMany({ where: { periodStart, status: 'SUBMITTED' }, data: { status: 'APPROVED', reviewedAt: new Date(), reviewerName: me.name || me.email } });
+  const own = (await soleReviewer(me.id)) ? {} : { userId: { not: me.id } }; // your own timesheet needs someone else
+  await db.timeSubmission.updateMany({ where: { periodStart, status: 'SUBMITTED', ...own }, data: { status: 'APPROVED', reviewedAt: new Date(), reviewerName: me.name || me.email.split('@')[0] } });
   revalidatePath('/time', 'layout');
   return { ok: true };
 }
@@ -203,6 +213,10 @@ export async function setPeriodStart(day: string): Promise<TimeResult> {
   const me = await requireTool('TIME_APPROVE');
   if (me.role !== 'ADMIN') return { error: 'Only an admin can change the pay period.' };
   if (!ymdOk(day) || new Date(`${day}T00:00:00Z`).getUTCDay() !== 1) return { error: 'Pick a Monday.' };
+  if (await db.timeSubmission.count()) {
+    const apart = (Date.parse(`${day}T00:00:00Z`) - Date.parse(`${await getAnchor()}T00:00:00Z`)) / DAY_MS;
+    if (apart % PERIOD_DAYS !== 0) return { error: `Timesheets were already submitted, so the start has to be a whole number of two-week periods from ${await getAnchor()}.` };
+  }
   await db.timeSetting.upsert({ where: { key: 'periodStart' }, update: { value: day }, create: { key: 'periodStart', value: day } });
   revalidatePath('/time', 'layout');
   return { ok: true };

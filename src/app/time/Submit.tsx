@@ -21,6 +21,7 @@ export default function PayBanner({ rows, expenses, anchor, weekly, subs, now, o
   const spent = expenses.filter((x) => x.day >= p.key && x.day <= ymd(p.to - 1)).length;
   const locked = sub?.status === 'SUBMITTED' || sub?.status === 'APPROVED';
   if (offset === -1 && (locked || (!inP.length && !spent))) return null; // the last period only shows when it still needs sending
+  const canSubmit = offset === -1 || now >= p.to - 3 * 864e5; // from the last Friday, so days that have not happened are not locked
   const daysOver = st.overDays.filter(Boolean).length;
   const dayName = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   // Each flagged day and week needs a reason before the timesheet can go in.
@@ -53,7 +54,8 @@ export default function PayBanner({ rows, expenses, anchor, weekly, subs, now, o
       <div className="tm-pay-side">
         {sub?.status === 'APPROVED' && <span className="tm-ok">Approved{sub.reviewer ? ` by ${sub.reviewer}` : ''}. Locked.</span>}
         {sub?.status === 'SUBMITTED' && <span className="muted">Submitted. Locked until a reviewer approves it.</span>}
-        {!locked && !sure && <button type="button" className="btn btn-primary" onClick={() => setSure(true)}>{sub?.status === 'RETURNED' ? 'Resubmit timesheet' : 'Submit timesheet'}</button>}
+        {!locked && !sure && !canSubmit && <span className="muted">You can submit from {new Date(p.to - 3 * 864e5).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}.</span>}
+        {!locked && !sure && canSubmit && <button type="button" className="btn btn-primary" onClick={() => setSure(true)}>{sub?.status === 'RETURNED' ? 'Resubmit timesheet' : 'Submit timesheet'}</button>}
         {!locked && sure && <><span className="muted">This locks every log and expense in the period.</span><button type="button" className="btn btn-primary" disabled={busy || missing} onClick={submit}>{busy ? 'Submitting…' : 'Yes, submit'}</button><button type="button" className="btn-ghost" onClick={() => setSure(false)}>Cancel</button></>}
       </div>
       {locked && flags.length > 0 && <p className="tm-pay-note"><b>Overtime reasons:</b> {flags.map((x) => `${x.label}: ${sub?.reasons[x.key] ?? 'none given'}`).join(' · ')}</p>}

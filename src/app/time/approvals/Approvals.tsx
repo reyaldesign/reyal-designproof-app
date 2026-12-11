@@ -12,7 +12,7 @@ const short = (ms: number) => f(ms, { month: 'short', day: 'numeric' });
 const monday = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
 const LABEL = { SUBMITTED: 'Submitted', APPROVED: 'Approved', RETURNED: 'Returned' } as const;
 
-export default function Approvals({ people, rows, expenses, subs, anchor, admin }: { people: Person[]; rows: DetailRow[]; expenses: ExpenseRow[]; subs: Submission[]; anchor: string; admin: boolean }) {
+export default function Approvals({ people, rows, expenses, subs, anchor, admin, meId, sole }: { people: Person[]; rows: DetailRow[]; expenses: ExpenseRow[]; subs: Submission[]; anchor: string; admin: boolean; meId: string; sole: boolean }) {
   const router = useRouter();
   const [busy, go] = useTransition();
   const [ready, setReady] = useState(false); // dates are shown in the browser's own timezone, so they are drawn after the page loads
@@ -37,12 +37,12 @@ export default function Approvals({ people, rows, expenses, subs, anchor, admin 
     const cents = expenses.filter((x) => x.userId === u.id && x.day >= ymd(from) && x.day <= ymd(to - 1)).reduce((s, x) => s + x.cents, 0);
     return { u, mine, st, cents, sub: subs.find((s) => s.userId === u.id && s.periodStart === p.key) };
   });
-  const waiting = mode === 'period' ? line.filter((l) => l.sub?.status === 'SUBMITTED').length : 0;
+  const waiting = mode === 'period' ? line.filter((l) => l.sub?.status === 'SUBMITTED' && (sole || l.u.id !== meId)).length : 0;
   const label = mode === 'period' ? `${short(from)} – ${short(to - 864e5)}` : `${short(from)} – ${short(to - 864e5)}, ${new Date(from).getFullYear()}`;
 
   const csv = csvCell;
   const download = () => {
-    const rowsOut = [['Person', 'Weekly hours', 'Hours', 'Overtime hours', 'Days over', 'Expenses', 'Status', 'Overtime reasons'], ...line.map(({ u, st, cents, sub }) => [u.name, String(u.weekly || ''), (st.total / 3_600_000).toFixed(2), (st.overWeeks.reduce((s, x) => s + x, 0) / 3_600_000).toFixed(2), String(st.overDays.filter(Boolean).length), (cents / 100).toFixed(2), mode === 'period' ? (sub ? LABEL[sub.status] : 'Not submitted') : '', sub ? Object.values(sub.reasons).join(' | ') : ''])];
+    const rowsOut = [['Person', 'Weekly hours', 'Hours', 'Overtime hours', 'Days over', 'Expenses', 'Status', 'Overtime reasons'], ...line.map(({ u, st, cents, sub }) => [u.name, String(u.weekly || ''), (st.total / 3_600_000).toFixed(2), (st.overWeeks.reduce((s, x) => s + x, 0) / 3_600_000).toFixed(2), String(st.overDays.filter(Boolean).length), (cents / 100).toFixed(2), mode === 'period' ? (sub ? LABEL[sub.status] : 'Not submitted') : '', mode === 'period' && sub ? Object.values(sub.reasons).join(' | ') : ''])];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + rowsOut.map((l) => l.map(csv).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }));
     a.download = `approvals-${ymd(from)}-to-${ymd(to - 864e5)}.csv`;
@@ -93,7 +93,7 @@ export default function Approvals({ people, rows, expenses, subs, anchor, admin 
                     <td>{over > 0 && <span className="tm-over">Overtime +{hrs(over)}</span>}{daysOver > 0 && <span className="tm-over">{daysOver} day{daysOver === 1 ? '' : 's'} over</span>}</td>
                     <td>{mode === 'period' && <span className={`ap-chip ${sub ? sub.status : 'NONE'}`}>{sub ? LABEL[sub.status] : mine.length ? 'Not submitted' : 'No time'}</span>}</td>
                     <td className="ap-act" onClick={(e) => e.stopPropagation()}>
-                      {mode === 'period' && sub?.status === 'SUBMITTED' && <><button type="button" className="btn btn-primary" disabled={busy} onClick={() => act(() => reviewTimesheet({ userId: u.id, periodStart: p.key, decision: 'APPROVE' }))}>Approve</button><button type="button" className="btn-ghost" onClick={() => setRet({ id: u.id, note: '' })}>Return</button></>}
+                      {mode === 'period' && sub?.status === 'SUBMITTED' && <>{sole || u.id !== meId ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act(() => reviewTimesheet({ userId: u.id, periodStart: p.key, decision: 'APPROVE' }))}>Approve</button> : <span className="muted">Needs another reviewer</span>}<button type="button" className="btn-ghost" onClick={() => setRet({ id: u.id, note: '' })}>Return</button></>}
                       {mode === 'period' && sub?.status === 'APPROVED' && <button type="button" className="btn-ghost" onClick={() => setRet({ id: u.id, note: '' })}>Reopen</button>}
                     </td>
                   </tr>,

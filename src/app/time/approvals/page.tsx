@@ -1,7 +1,7 @@
 import { requireTool } from '@/lib/access';
 import { db } from '@/lib/db';
 import { parseReasons, type DetailRow, type ExpenseRow, type Submission, type SubStatus } from '@/lib/timeShared';
-import { getAnchor } from '../lock';
+import { getAnchor, soleReviewer } from '../lock';
 import Approvals, { type Person } from './Approvals';
 
 const DAYS = 400;
@@ -20,5 +20,5 @@ export default async function ApprovalsPage() {
   const rows: DetailRow[] = entries.map((r) => ({ id: r.id, project: r.project, taskId: r.taskId, taskName: r.taskName, note: r.note, tags: [], start: r.startedAt.getTime(), end: r.endedAt?.getTime() ?? null, userId: r.userId, userName: name.get(r.userId) ?? '' }));
   const expenses: ExpenseRow[] = spent.map((x) => ({ id: x.id, day: x.day, project: x.project, taskId: x.taskId, taskName: x.taskName, description: x.description, cents: x.amountCents, userId: x.userId, userName: name.get(x.userId) ?? '' }));
   const submissions: Submission[] = subs.map((s) => ({ userId: s.userId, periodStart: s.periodStart, status: s.status as SubStatus, note: s.note, reviewer: s.reviewerName, reasons: parseReasons(s.reasons) }));
-  return <Approvals people={people} rows={rows} expenses={expenses} subs={submissions} anchor={await getAnchor()} admin={me.role === 'ADMIN'} />;
+  return <Approvals people={people} rows={rows} expenses={expenses} subs={submissions} anchor={await getAnchor()} admin={me.role === 'ADMIN'} meId={me.id} sole={await soleReviewer(me.id)} />;
 }

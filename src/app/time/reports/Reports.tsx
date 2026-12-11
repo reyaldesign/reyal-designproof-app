@@ -101,14 +101,14 @@ export default function Reports({ rows, expenses, admin, projects, limits }: { r
     for (const r of cur) {
       const idx = days.findIndex((d) => d === dayStart(r.start));
       if (idx < 0) continue;
-      const u = m.get(admin ? r.userName : 'me') ?? new Map(); const c = u.get(r.project || NO_CLIENT) ?? new Map();
+      const u = m.get(admin ? r.userId : 'me') ?? new Map(); const c = u.get(r.project || NO_CLIENT) ?? new Map();
       const cells = c.get(r.taskName || NO_TASK) ?? days.map(() => 0);
-      cells[idx] += len(r); c.set(r.taskName || NO_TASK, cells); u.set(r.project || NO_CLIENT, c); m.set(admin ? r.userName : 'me', u);
+      cells[idx] += len(r); c.set(r.taskName || NO_TASK, cells); u.set(r.project || NO_CLIENT, c); m.set(admin ? r.userId : 'me', u);
     }
     return m;
   }, [cur, days, admin]); // eslint-disable-line react-hooks/exhaustive-deps
-  const idOf = new Map(rows.map((r) => [r.userName, r.userId]));
-  const dayCap = (u: string) => dayLimitMs(u === 'me' ? Object.values(limits)[0] ?? 0 : limits[idOf.get(u) ?? ''] ?? 0);
+  const nameOf = new Map(rows.map((r) => [r.userId, r.userName]));
+  const dayCap = (u: string) => dayLimitMs(u === 'me' ? Object.values(limits)[0] ?? 0 : limits[u] ?? 0);
   const sum = (cells: number[]) => cells.reduce((s, x) => s + x, 0);
   const addCells = (a: number[], b: number[]) => a.map((x, i) => x + b[i]);
   const zero = () => days.map(() => 0);
@@ -116,7 +116,7 @@ export default function Reports({ rows, expenses, admin, projects, limits }: { r
   const download = () => {
     const lines = tab === 'dashboard'
       ? [['Client', 'Task', 'Hours'], ...tree.flatMap((c) => [[c.c, '', h(c.ms)], ...c.t.map(([t, ms]) => [c.c, t, h(ms)])])]
-      : [['User', 'Client', 'Task', 'Total', ...days.map((d) => dateVal(d))], ...[...sheet].flatMap(([u, cs]) => [...cs].flatMap(([c, ts]) => [...ts].map(([t, cells]) => [u === 'me' ? '' : u, c, t, h(sum(cells)), ...cells.map(h)])))];
+      : [['User', 'Client', 'Task', 'Total', ...days.map((d) => dateVal(d))], ...[...sheet].flatMap(([u, cs]) => [...cs].flatMap(([c, ts]) => [...ts].map(([t, cells]) => [u === 'me' ? '' : nameOf.get(u) ?? '', c, t, h(sum(cells)), ...cells.map(h)])))];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + lines.map((l) => l.map(csv).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }));
     a.download = `${tab}-${dateVal(from)}-to-${dateVal(to - 1)}.csv`;
@@ -184,7 +184,7 @@ export default function Reports({ rows, expenses, admin, projects, limits }: { r
                 {[...sheet].map(([u, cs]) => {
                   const uc = [...cs.values()].flatMap((ts) => [...ts.values()]).reduce(addCells, zero());
                   return (
-                    <SheetUser key={u} name={u === 'me' ? '' : u} cells={uc} h={h} cap={dayCap(u)}>
+                    <SheetUser key={u} name={u === 'me' ? '' : nameOf.get(u) ?? ''} cells={uc} h={h} cap={dayCap(u)}>
                       {[...cs].map(([c, ts]) => {
                         const cc = [...ts.values()].reduce(addCells, zero());
                         return (

@@ -36,8 +36,11 @@ export default function Sidebar({ name, email, open, pending, cuDue, tools, home
   const has = (t: string) => tools.includes(t);
   const [grp, setGrp] = useState<Record<string, boolean>>({});
   const pick = (g: string) => setGrp((o) => ({ ...o, [g]: true }));
+  const hasTools = has('PROOFS') || has('REQUESTS') || (ai && (has('AI_REVIEW') || has('AI_CRITERIA')));
+  const toolsOpen = grp.tools ?? ((has('PROOFS') && proofingOn) || onRequests || onAi); // open on one of its pages until the person closes it
   const aiHref = has('AI_REVIEW') ? '/aireviewer' : '/aireviewer/clients';
 
+  useEffect(() => setGrp((o) => { if (o.tools === undefined) return o; const { tools: _t, ...rest } = o; return rest; }), [path]); // a new page goes back to showing Tools by its own pages
   useEffect(() => setMenu(false), [path]); // close the phone menu after choosing a page
   useEffect(() => {
     try { document.documentElement.classList.toggle('side-collapsed', localStorage.getItem('rp:side') === 'collapsed'); } catch { /* storage unavailable */ }
@@ -58,24 +61,24 @@ export default function Sidebar({ name, email, open, pending, cuDue, tools, home
         </button>
       </div>
       <nav className="side-nav" aria-label="Main">
-        {has('PROOFS') && <Link href="/admin" onClick={() => pick('proofing')} className={`side-item ${proofingOn ? 'on' : ''}`} title="Proofing">{grid}<span className="side-label">Proofing</span>{open > 0 && has('REQUESTS') && !(proofingOn || onRequests || grp.proofing) && <span className="side-badge">{open}</span>}</Link>}
-        {has('REQUESTS') && (proofingOn || onRequests || grp.proofing) && (
-          <Link href="/admin/requests" className={`side-item side-sub ${onRequests ? 'on' : ''}`} title="Requests">
-            <span className="side-label">Requests</span>
-            {open > 0 && <span className="side-badge">{open}</span>}
-          </Link>
-        )}
-        {has('CLICKUP') && <Link href="/clickup" className={`side-item ${onClickup ? 'on' : ''}`} title="Tasks">{board}<span className="side-label">Tasks</span>{cuDue > 0 && <span className="side-badge side-badge-late" title="Overdue tasks">{cuDue}</span>}</Link>}
         {has('TIME') && <Link href="/time" onClick={() => pick('time')} className={`side-item ${onTime && !onDetailed && !onReports ? 'on' : ''}`} title="Time">{clockIc}<span className="side-label">Time</span></Link>}
         {has('TIME') && (onTime || grp.time) && <Link href="/time/detailed" className={`side-item side-sub ${onDetailed ? 'on' : ''}`} title="Detailed"><span className="side-label">Detailed</span></Link>}
         {has('TIME') && (onTime || grp.time) && <Link href="/time/reports" className={`side-item side-sub ${onReports ? 'on' : ''}`} title="Reports"><span className="side-label">Reports</span></Link>}
+        {has('CLICKUP') && <Link href="/clickup" className={`side-item ${onClickup ? 'on' : ''}`} title="Tasks">{board}<span className="side-label">Tasks</span>{cuDue > 0 && <span className="side-badge side-badge-late" title="Overdue tasks">{cuDue}</span>}</Link>}
         {has('WEBSITES') && <Link href="/websites" onClick={() => pick('websites')} className={`side-item ${onWebsites && !onPlugins ? 'on' : ''}`} title="Websites">{globe}<span className="side-label">Websites</span></Link>}
         {has('WEBSITES') && plugins && (onWebsites || grp.websites) && <Link href="/websites/plugins" className={`side-item side-sub ${onPlugins ? 'on' : ''}`} title="Plugins"><span className="side-label">Plugins</span></Link>}
         {has('COSTS') && <Link href="/costs" className={`side-item ${onCosts ? 'on' : ''}`} title="Stack costs">{coin}<span className="side-label">Stack costs</span></Link>}
-        {ai && (has('AI_REVIEW') || has('AI_CRITERIA')) && (
+        {hasTools && (
           <>
-            <button type="button" className={`side-item ${onAi ? 'on' : ''}`} title="Tools" aria-expanded={onAi || !!grp.tools} onClick={() => setGrp((o) => ({ ...o, tools: !o.tools }))}>{wrench}<span className="side-label">Tools</span></button>
-            {(onAi || grp.tools) && <Link href={aiHref} className={`side-item side-sub ${onAi ? 'on' : ''}`} title="AI Reviewer"><span className="side-label">AI Reviewer</span></Link>}
+            <button type="button" className="side-item" title="Tools" aria-expanded={toolsOpen} onClick={() => setGrp((o) => ({ ...o, tools: !toolsOpen }))}>{wrench}<span className="side-label">Tools</span>{open > 0 && has('REQUESTS') && !toolsOpen && <span className="side-badge">{open}</span>}</button>
+            {toolsOpen && has('PROOFS') && <Link href="/admin" className={`side-item side-sub ${proofingOn ? 'on' : ''}`} title="Proofing"><span className="side-label">Proofing</span></Link>}
+            {toolsOpen && has('REQUESTS') && (
+              <Link href="/admin/requests" className={`side-item side-sub ${onRequests ? 'on' : ''}`} title="Requests">
+                <span className="side-label">Requests</span>
+                {open > 0 && <span className="side-badge">{open}</span>}
+              </Link>
+            )}
+            {toolsOpen && ai && (has('AI_REVIEW') || has('AI_CRITERIA')) && <Link href={aiHref} className={`side-item side-sub ${onAi ? 'on' : ''}`} title="AI Reviewer"><span className="side-label">AI Reviewer</span></Link>}
           </>
         )}
         {(has('TEAM') || has('TIME_APPROVE')) && <div className="side-section side-label">Admin</div>}
