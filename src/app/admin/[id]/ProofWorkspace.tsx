@@ -165,7 +165,7 @@ export default function ProofWorkspace({ proof, client, revisions, versions, lin
   return (
     <div className="pp">
       <div className="pp-top">
-        <div className="pp-crumbs"><Link href="/admin">Clients</Link> / <Link href={`/admin/clients/${client.id}`}>{client.name}</Link></div>
+        <div className="pp-crumbs"><Link href="/admin">Proofing</Link> / <Link href={`/admin/clients/${client.id}`}>{client.name}</Link></div>
         <div className="pp-head">
           <div>
             <div className="pp-titlerow">

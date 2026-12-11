@@ -58,7 +58,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="page">
-      <div className="crumbs"><Link href="/admin">Clients</Link> <span className="muted">/</span></div>
+      <div className="crumbs"><Link href="/admin">Proofing</Link> <span className="muted">/</span></div>
       <div className="page-head">
         <div>
           <h1 className="h1">{client.name}</h1>
