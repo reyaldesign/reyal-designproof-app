@@ -18,6 +18,7 @@ export default async function TeamPage() {
     email: u.email,
     name: u.name,
     role: u.role,
+    weeklyHours: u.weeklyHours,
     status: u.status,
     lastSignInAt: u.lastSignInAt?.toISOString() ?? null,
     createdAt: u.createdAt.toISOString(),

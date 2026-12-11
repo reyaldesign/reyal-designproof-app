@@ -197,6 +197,8 @@ model User {
   clickup      ClickupToken?
   timeEntries  TimeEntry[]
   expenses     TimeExpense[]
+  weeklyHours  Float              @default(0)
+  submissions  TimeSubmission[]
 }
 
 // Each person's own ClickUp OAuth token, encrypted with a key derived from SESSION_SECRET. Deleted with the user.
@@ -355,4 +357,29 @@ model TimeExpense {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, day])
+}
+
+// Small settings for the Time tool. periodStart is a Monday, YYYY-MM-DD: every pay period is 14 days from it.
+model TimeSetting {
+  key   String @id
+  value String
+}
+
+// One person's timesheet for one pay period. SUBMITTED and APPROVED lock that period's logs; RETURNED unlocks them.
+model TimeSubmission {
+  id           String    @id @default(cuid())
+  userId       String
+  periodStart  String
+  fromAt       DateTime
+  toAt         DateTime
+  status       String    @default("SUBMITTED")
+  note         String    @default("")
+  submittedAt  DateTime  @default(now())
+  reviewedAt   DateTime?
+  reviewerName String    @default("")
+  reasons      String    @default("{}")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, periodStart])
+  @@index([userId, fromAt])
 }

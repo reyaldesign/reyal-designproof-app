@@ -8,7 +8,7 @@ const DAYS = 400;
 
 export default async function DetailedPage() {
   const me = await requireTool('TIME');
-  const admin = me.role === 'ADMIN'; // admins see everyone's time, everyone else only their own
+  const admin = false; // Detailed is always the person's own logs. Admins review the team on Time approvals.
   const list = await db.timeEntry.findMany({
     where: { ...(admin ? {} : { userId: me.id }), startedAt: { gte: new Date(Date.now() - DAYS * 864e5) } },
     include: { user: { select: { name: true, email: true } } },

@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { usd, type DetailRow, type ExpenseRow } from '@/lib/timeShared';
+import { csvCell, dayLimitMs, usd, type DetailRow, type ExpenseRow } from '@/lib/timeShared';
 
-const WEEK_START = 6; // Saturday, the same week as the timesheet
+const WEEK_START = 1; // Monday, the same week as the timesheet
 const dayStart = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const weekStart = (ms: number) => { const d = new Date(dayStart(ms)); d.setDate(d.getDate() - ((d.getDay() - WEEK_START + 7) % 7)); return d.getTime(); };
 const add = (ms: number, days: number) => { const d = new Date(ms); d.setDate(d.getDate() + days); return d.getTime(); };
@@ -12,7 +12,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const dateVal = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Date(ms).toLocaleDateString(undefined, o);
 const h = (ms: number) => (ms / 3_600_000).toFixed(2);
-const csv = (v: string) => `"${v.replace(/"/g, '""')}"`;
+const csv = csvCell;
 const COLORS = ['#c8102e', '#ffd308', '#4ac0a0', '#3b9ba0', '#7c8cf8', '#f59e42', '#a78bfa', '#94a3b8'];
 const NO_CLIENT = 'No client', NO_TASK = '- no task -';
 
@@ -45,7 +45,7 @@ function Donut({ title, data }: { title: string; data: Slice[] }) {
   );
 }
 
-export default function Reports({ rows, expenses, admin, projects }: { rows: DetailRow[]; expenses: ExpenseRow[]; admin: boolean; projects: string[] }) {
+export default function Reports({ rows, expenses, admin, projects, limits }: { rows: DetailRow[]; expenses: ExpenseRow[]; admin: boolean; projects: string[]; limits: Record<string, number> }) {
   const [ready, setReady] = useState(false); // dates are shown in the browser's own timezone, so they are drawn after the page loads
   const [now, setNow] = useState(() => Date.now());
   const [tab, setTab] = useState<Tab>('dashboard');
@@ -107,6 +107,8 @@ export default function Reports({ rows, expenses, admin, projects }: { rows: Det
     }
     return m;
   }, [cur, days, admin]); // eslint-disable-line react-hooks/exhaustive-deps
+  const idOf = new Map(rows.map((r) => [r.userName, r.userId]));
+  const dayCap = (u: string) => dayLimitMs(u === 'me' ? Object.values(limits)[0] ?? 0 : limits[idOf.get(u) ?? ''] ?? 0);
   const sum = (cells: number[]) => cells.reduce((s, x) => s + x, 0);
   const addCells = (a: number[], b: number[]) => a.map((x, i) => x + b[i]);
   const zero = () => days.map(() => 0);
@@ -182,7 +184,7 @@ export default function Reports({ rows, expenses, admin, projects }: { rows: Det
                 {[...sheet].map(([u, cs]) => {
                   const uc = [...cs.values()].flatMap((ts) => [...ts.values()]).reduce(addCells, zero());
                   return (
-                    <SheetUser key={u} name={u === 'me' ? '' : u} cells={uc} h={h}>
+                    <SheetUser key={u} name={u === 'me' ? '' : u} cells={uc} h={h} cap={dayCap(u)}>
                       {[...cs].map(([c, ts]) => {
                         const cc = [...ts.values()].reduce(addCells, zero());
                         return (
@@ -208,9 +210,9 @@ export default function Reports({ rows, expenses, admin, projects }: { rows: Det
 function ClientRows({ name, ms, children }: { name: string; ms: number; children: React.ReactNode }) {
   return <><tr className="tm-d-group"><td>{name}</td><td className="tm-d-num">{h(ms)} H</td></tr>{children}</>;
 }
-function SheetUser({ name, cells, h, children }: { name: string; cells: number[]; h: (n: number) => string; children: React.ReactNode }) {
+function SheetUser({ name, cells, h, cap, children }: { name: string; cells: number[]; h: (n: number) => string; cap: number; children: React.ReactNode }) {
   const s = cells.reduce((a, x) => a + x, 0);
-  return <>{name && <tr className="tm-d-group"><td>{name} total</td><td className="tm-d-num">{h(s)}</td>{cells.map((x, i) => <td key={i} className="tm-d-num">{x ? h(x) : <span className="muted">0</span>}</td>)}</tr>}{children}</>;
+  return <>{name && <tr className="tm-d-group"><td>{name} total</td><td className="tm-d-num">{h(s)}</td>{cells.map((x, i) => <td key={i} className={`tm-d-num ${cap && x > cap ? 'tm-over-t' : ''}`} title={cap && x > cap ? 'Over the daily limit' : undefined}>{x ? h(x) : <span className="muted">0</span>}</td>)}</tr>}{children}</>;
 }
 function SheetGroup({ name, cells, h, children }: { name: string; cells: number[]; h: (n: number) => string; children: React.ReactNode }) {
   const s = cells.reduce((a, x) => a + x, 0);

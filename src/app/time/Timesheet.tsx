@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
-import type { TimeRow, TimeTask } from '@/lib/timeShared';
+import { dayLimitMs, hrs, weekLimitMs, type TimeRow, type TimeTask } from '@/lib/timeShared';
 import { setCell } from './actions';
 
 const hm = (ms: number) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
@@ -20,7 +20,7 @@ function minutesOf(t: string): number | null {
 type Line = { key: string; project: string; taskId: string; taskName: string };
 const keyOf = (project: string, taskId: string) => `${project}\u0000${taskId}`;
 
-export default function Timesheet({ rows, from, now, projects, tasks, onOpenDay }: { rows: TimeRow[]; from: number; now: number; projects: string[]; tasks: TimeTask[]; onOpenDay: (ms: number) => void }) {
+export default function Timesheet({ rows, weekly, from, now, projects, tasks, onOpenDay }: { rows: TimeRow[]; weekly: number; from: number; now: number; projects: string[]; tasks: TimeTask[]; onOpenDay: (ms: number) => void }) {
   const router = useRouter();
   const [busy, go] = useTransition();
   const [err, setErr] = useState('');
@@ -73,10 +73,10 @@ export default function Timesheet({ rows, from, now, projects, tasks, onOpenDay 
               <th key={d} className={d === today ? 'tm-s-today' : ''}>
                 <span>{new Date(d).toLocaleDateString(undefined, { weekday: 'short' })}</span>
                 <small>{new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small>
-                <b>{hm(dayTotal(i))}</b>
+                <b className={dayLimitMs(weekly) && dayTotal(i) > dayLimitMs(weekly) ? 'tm-over-t' : ''} title={dayLimitMs(weekly) && dayTotal(i) > dayLimitMs(weekly) ? `Over the ${hrs(dayLimitMs(weekly))} daily limit` : undefined}>{hm(dayTotal(i))}</b>
               </th>
             ))}
-            <th className="tm-s-total"><span>Total</span><b>{hm(ms(mine))}</b></th>
+            <th className="tm-s-total"><span>Total</span><b className={weekLimitMs(weekly) && ms(mine) > weekLimitMs(weekly) ? 'tm-over-t' : ''} title={weekLimitMs(weekly) && ms(mine) > weekLimitMs(weekly) ? `Over the ${hrs(weekLimitMs(weekly))} weekly hours` : undefined}>{hm(ms(mine))}</b></th>
           </tr>
         </thead>
         <tbody>

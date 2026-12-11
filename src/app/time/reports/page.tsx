@@ -8,7 +8,7 @@ const DAYS = 400;
 
 export default async function ReportsPage() {
   const me = await requireTool('TIME');
-  const admin = me.role === 'ADMIN'; // admins see everyone's time, everyone else only their own
+  const admin = false; // Reports are the person's own hours. Admins review the team on Time approvals.
   const list = await db.timeEntry.findMany({
     where: { ...(admin ? {} : { userId: me.id }), startedAt: { gte: new Date(Date.now() - DAYS * 864e5) } },
     include: { user: { select: { name: true, email: true } } },
@@ -23,5 +23,7 @@ export default async function ReportsPage() {
     include: { user: { select: { name: true, email: true } } },
   });
   const expenses: ExpenseRow[] = spent.map((x) => ({ id: x.id, day: x.day, project: x.project, taskId: x.taskId, taskName: x.taskName, description: x.description, cents: x.amountCents, userId: x.userId, userName: x.user.name || x.user.email.split('@')[0] }));
-  return <Reports rows={rows} expenses={expenses} admin={admin} projects={(await pickers(me.id)).projects} />;
+  const people = await db.user.findMany({ where: admin ? {} : { id: me.id }, select: { id: true, weeklyHours: true } });
+  const limits = Object.fromEntries(people.map((u) => [u.id, u.weeklyHours]));
+  return <Reports rows={rows} expenses={expenses} admin={admin} limits={limits} projects={(await pickers(me.id)).projects} />;
 }

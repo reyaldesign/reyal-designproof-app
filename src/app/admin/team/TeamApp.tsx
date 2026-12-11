@@ -2,10 +2,10 @@
 
 import { useRef, useState, useTransition } from 'react';
 import { ROLES, ROLE_LABEL, TOOLS } from '@/lib/accessShared';
-import { approveUser, denyUser, preAssign, reactivateUser, setRole, setRoleTool, setToolForUser, signOutEverywhere, suspendUser } from './actions';
+import { approveUser, denyUser, preAssign, reactivateUser, setRole, setRoleTool, setToolForUser, setWeeklyHours, signOutEverywhere, suspendUser } from './actions';
 
 export type TeamMember = {
-  id: string; email: string; name: string; role: string | null; status: string;
+  id: string; email: string; name: string; role: string | null; status: string; weeklyHours: number;
   lastSignInAt: string | null; createdAt: string; device: string;
   tools: string[]; overrides: Record<string, boolean>; sessions: { id: string; device: string; seen: string }[];
 };
@@ -209,6 +209,9 @@ export default function TeamApp({ me, members, matrix, events }: { me: string; m
                 <div className="tm-roles">
                   {ROLES.map((r) => <button key={r} disabled={busy} className={dm.role === r ? 'on' : ''} style={dm.role === r ? { borderColor: ROLE_STYLE[r].c, background: ROLE_STYLE[r].bg, color: ROLE_STYLE[r].c } : undefined} onClick={() => dm.role !== r && run(() => setRole(dm.id, r))}>{ROLE_LABEL[r]}</button>)}
                 </div>
+              </div>
+              <div><span className="tm-lab">Weekly hours</span>
+                <div className="tm-hours"><input key={dm.id + dm.weeklyHours} className="input" type="number" min="0" max="100" step="0.25" aria-label="Weekly hours" defaultValue={dm.weeklyHours || ''} placeholder="No limit" onBlur={(e) => { const v = Number(e.target.value || 0); if (v !== dm.weeklyHours) run(() => setWeeklyHours(dm.id, v)); }} /><small>Days over {dm.weeklyHours ? `${(dm.weeklyHours / 5).toFixed(2)} h` : 'a fifth of this'} and weeks over this number are flagged on timesheets. Leave empty for no limit.</small></div>
               </div>
               <div><span className="tm-lab">Tools</span>
                 {TOOLS.map((t) => {

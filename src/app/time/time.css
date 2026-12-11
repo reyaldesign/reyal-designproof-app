@@ -119,3 +119,27 @@
 .rp-sheet { min-width: 1100px; }
 .rp-sheet td:first-child, .rp-sheet th:first-child { min-width: 220px; position: sticky; left: 0; background: var(--surface); z-index: 1; }
 .rp-sheet tr.tm-d-group td:first-child { background: var(--surface-2); }
+.tm-over { display: inline-block; margin-left: 10px; padding: 2px 10px; border-radius: 99px; font: 700 12px/1.6 var(--sans); color: #ff8a9a; background: rgba(196,19,47,.22); white-space: nowrap; }
+.studio .tm-over-t { color: #ff8a9a; }
+.tm-pay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 18px; margin-top: 14px; }
+.tm-pay.is-returned { border-color: rgba(196,19,47,.6); }
+.tm-pay-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.tm-pay-main b { font-size: 16px; }
+.tm-pay-hours { font: 700 18px/1 var(--display); }
+.tm-pay-side { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tm-pay-note { flex-basis: 100%; margin: 0; font-size: 14px; }
+.ap-row { cursor: pointer; }
+.ap-act { display: flex; gap: 8px; justify-content: flex-end; white-space: nowrap; }
+.ap-chip { padding: 2px 10px; border-radius: 99px; font: 700 12px/1.6 var(--sans); background: var(--surface-2); color: var(--muted); }
+.ap-chip.SUBMITTED { background: rgba(255,211,8,.14); color: var(--yellow); }
+.ap-chip.APPROVED { background: rgba(74,192,160,.18); color: var(--ok); }
+.ap-chip.RETURNED { background: rgba(196,19,47,.22); color: #ff8a9a; }
+.ap-ret { display: flex; gap: 10px; align-items: center; background: var(--surface-2); }
+.ap-ret .input { flex: 1; }
+.ap-days { display: grid; gap: 6px; background: var(--surface-2); }
+.ap-day { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.ap-d { min-width: 120px; color: var(--ink-2); }
+.tm-why { flex-basis: 100%; display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.tm-why label { display: grid; grid-template-columns: 200px 1fr; gap: 12px; align-items: center; }
+.tm-why .tm-over { margin-left: 6px; }
+.ap-why { color: var(--ink-2); font-style: italic; }

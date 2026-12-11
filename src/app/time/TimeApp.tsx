@@ -2,8 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { clock, usd, type ExpenseRow, type TimeResult, type TimeRow, type TimeTask } from '@/lib/timeShared';
+import { clock, hrs, usd, dayLimitMs, weekLimitMs, type Submission, type ExpenseRow, type TimeResult, type TimeRow, type TimeTask } from '@/lib/timeShared';
 import { ExpenseForm, dayKey } from './Expense';
+import PayBanner from './Submit';
 import Timesheet from './Timesheet';
 import { deleteEntry, saveEntry, startTimer, stopTimer } from './actions';
 
@@ -11,7 +12,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const dateVal = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const timeVal = (ms: number) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const at = (date: string, time: string) => new Date(`${date}T${time}`).getTime();
-const WEEK_START = 6; // Saturday: the timesheet week runs Saturday to Friday
+const WEEK_START = 1; // Monday: the timesheet week runs Monday to Sunday
 const weekStart = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() - WEEK_START + 7) % 7)); return d.getTime(); };
 const dayStart = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const short = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -94,7 +95,7 @@ export function EditLog({ row, now, projects, tasks, tagList, onDone }: { row: T
   );
 }
 
-export default function TimeApp({ rows, expenses, projects, tasks, hint }: { rows: TimeRow[]; expenses: ExpenseRow[]; projects: string[]; tasks: TimeTask[]; hint: string }) {
+export default function TimeApp({ rows, expenses, anchor, weekly, subs, projects, tasks, hint }: { rows: TimeRow[]; expenses: ExpenseRow[]; anchor: string; weekly: number; subs: Submission[]; projects: string[]; tasks: TimeTask[]; hint: string }) {
   const router = useRouter();
   const [busy, go] = useTransition();
   const running = rows.find((r) => r.end === null) ?? null;
@@ -125,6 +126,8 @@ export default function TimeApp({ rows, expenses, projects, tasks, hint }: { row
     return [...m.entries()];
   }, [inRange]);
   const total = inRange.reduce((s, r) => s + dur(r, now), 0);
+  const limit = view === 'day' ? dayLimitMs(weekly) : weekLimitMs(weekly);
+  const overBy = limit && total > limit ? total - limit : 0;
   const tagList = useMemo(() => [...new Set(rows.flatMap((r) => r.tags))].sort(), [rows]);
   const current = from === (view === 'day' ? dayStart(now) : weekStart(now)); // looking at today, or this week
   const label = view === 'day'
@@ -162,6 +165,7 @@ export default function TimeApp({ rows, expenses, projects, tasks, hint }: { row
           </>
         )}
       </section>
+      {ready && <><PayBanner rows={rows} expenses={expenses} anchor={anchor} weekly={weekly} subs={subs} now={now} offset={-1} /><PayBanner rows={rows} expenses={expenses} anchor={anchor} weekly={weekly} subs={subs} now={now} offset={0} /></>}
       {(hint || err) && <p className={err ? 'cs-err' : 'muted'} role={err ? 'alert' : undefined} style={{ margin: '10px 2px 0' }}>{err || hint}</p>}
 
       {ready && <><div className="tm-week">
@@ -171,14 +175,14 @@ export default function TimeApp({ rows, expenses, projects, tasks, hint }: { row
         <button type="button" className="btn-ghost" onClick={() => shift(1)} disabled={current} aria-label={view === 'day' ? 'Next day' : 'Next week'}>›</button>
         {!current && <button type="button" className="btn-ghost" onClick={() => setDay(dayStart(now))}>Today</button>}
         <span className="tm-grow" />
-        <span className="muted">{view === 'day' ? 'Day' : 'Week'} total</span> <b className="tm-total">{hm(total)}</b>
+        <span className="muted">{view === 'day' ? 'Day' : 'Week'} total</span> <b className="tm-total">{hm(total)}</b>{overBy > 0 && <span className="tm-over" title={`Limit is ${hrs(limit)}`}>+{hrs(overBy)} over</span>}
         <span className="tm-seg" role="group" aria-label="View">
           <button type="button" aria-pressed={view === 'sheet'} onClick={() => setView('sheet')}>Timesheet</button>
           <button type="button" aria-pressed={view === 'day'} onClick={() => setView('day')}>Day</button>
         </span>
       </div>
 
-      {view === 'sheet' ? <Timesheet rows={rows} from={from} now={now} projects={projects} tasks={tasks} onOpenDay={(d) => { setDay(d); setView('day'); }} /> : days.length ? days.map(([k, list]) => (
+      {view === 'sheet' ? <Timesheet rows={rows} weekly={weekly} from={from} now={now} projects={projects} tasks={tasks} onOpenDay={(d) => { setDay(d); setView('day'); }} /> : days.length ? days.map(([k, list]) => (
         <section key={k} className="card tm-day">
           <header><b>{dayName(list[0].start)}</b><span>{hm(list.reduce((s, r) => s + dur(r, now), 0))}</span></header>
           {list.map((r) => (

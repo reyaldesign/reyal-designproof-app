@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { usd, type DetailRow, type ExpenseRow, type TimeTask } from '@/lib/timeShared';
+import { csvCell, usd, type DetailRow, type ExpenseRow, type TimeTask } from '@/lib/timeShared';
 import { emailReport } from '../actions';
 import { ExpenseForm } from '../Expense';
 import { EditLog } from '../TimeApp';
 
-const WEEK_START = 6; // Saturday, the same week as the timesheet
+const WEEK_START = 1; // Monday, the same week as the timesheet
 const dayStart = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const weekStart = (ms: number) => { const d = new Date(dayStart(ms)); d.setDate(d.getDate() - ((d.getDay() - WEEK_START + 7) % 7)); return d.getTime(); };
 const add = (ms: number, days: number) => { const d = new Date(ms); d.setDate(d.getDate() + days); return d.getTime(); };
@@ -20,7 +20,7 @@ const hours = (ms: number) => (ms / 3_600_000).toFixed(2);
 type Preset = 'day' | 'week' | 'month' | 'custom';
 type Group = 'weeks' | 'days' | 'none';
 type Kind = 'all' | 'time' | 'expense';
-const csv = (v: string) => `"${v.replace(/"/g, '""')}"`;
+const csv = csvCell;
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // A time log and an expense share one list, newest first.
