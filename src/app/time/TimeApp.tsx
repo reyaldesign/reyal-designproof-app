@@ -61,7 +61,9 @@ export function EditLog({ row, now, projects, tasks, tagList, onDone }: { row: T
   const running = !!row && row.end === null;
   // The pickers only know minutes, so a time that was not touched keeps its seconds.
   const s = row && d.date === dateVal(row.start) && d.start === timeVal(row.start) ? row.start : at(d.date, d.start);
-  const e = !d.end ? null : row?.end && d.date === dateVal(row.start) && d.end === timeVal(row.end) ? row.end : at(d.date, d.end);
+  const e0 = !d.end ? null : row?.end && d.date === dateVal(row.start) && d.end === timeVal(row.end) ? row.end : at(d.date, d.end);
+  const nextDay = e0 !== null && Number.isFinite(s) && Number.isFinite(e0) && e0 <= s; // night shift: an end before the start means the next day
+  const e = nextDay ? e0! + 86_400_000 : e0;
   const length = e !== null && Number.isFinite(s) && Number.isFinite(e) ? e - s : running && Number.isFinite(s) ? now - s : null;
   const run = (fn: () => Promise<TimeResult>) => go(async () => { const r = await fn(); if ('error' in r) setErr(r.error); else { onDone(); router.refresh(); } });
   const body = (end: number | null) => ({ id: row?.id, project: d.project, taskId: d.taskId, taskName: d.taskName, note: d.note, tags: d.tags, start: s, end });
@@ -80,7 +82,7 @@ export function EditLog({ row, now, projects, tasks, tagList, onDone }: { row: T
         <div className="tm-dur" aria-live="off">{length === null ? '--:--:--' : clock(length)}</div>
         <label>Date<input className="input" type="date" value={d.date} onChange={(x) => setD({ ...d, date: x.target.value })} /></label>
         <label>Start<input className="input" type="time" value={d.start} onChange={(x) => setD({ ...d, start: x.target.value })} /></label>
-        <label>End<input className="input" type="time" value={d.end} placeholder={running ? 'Running' : ''} onChange={(x) => setD({ ...d, end: x.target.value })} /></label>
+        <label>End<input className="input" type="time" value={d.end} placeholder={running ? 'Running' : ''} onChange={(x) => setD({ ...d, end: x.target.value })} />{nextDay && <small className="muted">Ends the next day</small>}</label>
         {running && <button type="button" className="tm-stop" disabled={busy} onClick={() => run(() => saveEntry(body(Date.now())))}><i aria-hidden="true" />Stop</button>}
       </div>
       {err && <p className="cs-err tm-wide" role="alert">{err}</p>}
