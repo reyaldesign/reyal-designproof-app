@@ -50,14 +50,14 @@ export function Track({ v, set, projects, tasks, disabled }: { v: Pick; set: (p:
 
 type Draft = Pick & { note: string; tags: string; date: string; start: string; end: string };
 
-export function EditLog({ row, now, projects, tasks, tagList, onDone }: { row: TimeRow | null; now: number; projects: string[]; tasks: TimeTask[]; tagList: string[]; onDone: () => void }) {
+export function EditLog({ row, day, now, projects, tasks, tagList, onDone }: { row: TimeRow | null; day?: number; now: number; projects: string[]; tasks: TimeTask[]; tagList: string[]; onDone: () => void }) {
   const router = useRouter();
   const [busy, go] = useTransition();
   const [err, setErr] = useState('');
   const [sure, setSure] = useState(false);
   const [d, setD] = useState<Draft>(() => row
     ? { project: row.project, taskId: row.taskId, taskName: row.taskName, note: row.note, tags: row.tags.join(', '), date: dateVal(row.start), start: timeVal(row.start), end: row.end ? timeVal(row.end) : '' }
-    : { project: '', taskId: '', taskName: '', note: '', tags: '', date: dateVal(Date.now()), start: timeVal(Date.now() - 3_600_000), end: timeVal(Date.now()) });
+    : { project: '', taskId: '', taskName: '', note: '', tags: '', ...(day === undefined || day === dayStart(Date.now()) ? { date: dateVal(Date.now()), start: timeVal(Date.now() - 3_600_000), end: timeVal(Date.now()) } : { date: dateVal(day), start: '09:00', end: '10:00' }) }); // a past day opens on that day
   const running = !!row && row.end === null;
   // The pickers only know minutes, so a time that was not touched keeps its seconds.
   const s = row && d.date === dateVal(row.start) && d.start === timeVal(row.start) ? row.start : at(d.date, d.start);
@@ -224,7 +224,7 @@ export default function TimeApp({ rows, expenses, anchor, weekly, subs, projects
 
       <dialog ref={dlg} className="dlg tm-dlg" onClose={() => setEditing(null)} onClick={(e) => { if (e.target === dlg.current) setEditing(null); }}>
         <h2>{editing === 'new' ? 'Add time' : 'Edit time log'}</h2>
-        {editing && <EditLog key={editing === 'new' ? 'new' : editing.id} row={editing === 'new' ? null : editing} now={now} projects={projects} tasks={tasks} tagList={tagList} onDone={() => setEditing(null)} />}
+        {editing && <EditLog key={editing === 'new' ? `new${day}` : editing.id} row={editing === 'new' ? null : editing} day={view === 'day' ? day : undefined} now={now} projects={projects} tasks={tasks} tagList={tagList} onDone={() => setEditing(null)} />}
       </dialog>
     </div>
   );
