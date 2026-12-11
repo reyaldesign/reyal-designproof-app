@@ -30,3 +30,17 @@ export async function slack(title: string, body: string) {
     console.error('slack failed', e);
   }
 }
+
+/** Mail with one file attached. Returns an error text when it cannot be sent. */
+export async function sendFile(to: string, subject: string, text: string, file: { name: string; content: string }): Promise<string | null> {
+  if (!process.env.SMTP_HOST) return 'Email is not set up on this server.';
+  try {
+    await nodemailer
+      .createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined })
+      .sendMail({ from: process.env.MAIL_FROM || process.env.ADMIN_EMAIL, to, subject, text, attachments: [{ filename: file.name, content: file.content, contentType: 'text/csv' }] });
+    return null;
+  } catch (e) {
+    console.error('mail failed', e);
+    return 'The email could not be sent. Try again in a moment.';
+  }
+}

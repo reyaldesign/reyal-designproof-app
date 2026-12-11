@@ -12,6 +12,7 @@ const board = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeW
 const globe = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5S9.6 5.9 12 3.5z" /></svg>;
 const coin = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M14.8 9.2c-.5-.8-1.5-1.2-2.8-1.2-1.6 0-2.7.8-2.7 2s1 1.7 2.7 2 2.7.8 2.7 2-1.1 2-2.7 2c-1.3 0-2.3-.4-2.8-1.2M12 6.5V8m0 8v1.5" /></svg>;
 const wrench = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="12" rx="2" /><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 13h17" /></svg>;
+const clockIc = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>;
 const out = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H9" /><path d="m16 8 4 4-4 4M20 12H9" /></svg>;
 
 export default function Sidebar({ name, email, open, pending, cuDue, tools, home, signOut, ai, plugins }: { cuDue: number; name: string; email: string; open: number; pending: number; tools: string[]; home: string; signOut: () => Promise<void>; ai: boolean; plugins: boolean }) {
@@ -24,7 +25,10 @@ export default function Sidebar({ name, email, open, pending, cuDue, tools, home
   const onWebsites = path.startsWith('/websites');
   const onPlugins = path.startsWith('/websites/plugins');
   const onCosts = path.startsWith('/costs');
-  const proofingOn = !onRequests && !onAi && !onTeam && !onClickup && !onWebsites && !onCosts;
+  const onTime = path.startsWith('/time');
+  const onDetailed = path.startsWith('/time/detailed');
+  const onReports = path.startsWith('/time/reports');
+  const proofingOn = !onRequests && !onAi && !onTeam && !onClickup && !onWebsites && !onCosts && !onTime;
   const has = (t: string) => tools.includes(t);
   const [grp, setGrp] = useState<Record<string, boolean>>({});
   const pick = (g: string) => setGrp((o) => ({ ...o, [g]: true }));
@@ -58,6 +62,9 @@ export default function Sidebar({ name, email, open, pending, cuDue, tools, home
           </Link>
         )}
         {has('CLICKUP') && <Link href="/clickup" className={`side-item ${onClickup ? 'on' : ''}`} title="Tasks">{board}<span className="side-label">Tasks</span>{cuDue > 0 && <span className="side-badge side-badge-late" title="Overdue tasks">{cuDue}</span>}</Link>}
+        {has('TIME') && <Link href="/time" onClick={() => pick('time')} className={`side-item ${onTime && !onDetailed && !onReports ? 'on' : ''}`} title="Time">{clockIc}<span className="side-label">Time</span></Link>}
+        {has('TIME') && (onTime || grp.time) && <Link href="/time/detailed" className={`side-item side-sub ${onDetailed ? 'on' : ''}`} title="Detailed"><span className="side-label">Detailed</span></Link>}
+        {has('TIME') && (onTime || grp.time) && <Link href="/time/reports" className={`side-item side-sub ${onReports ? 'on' : ''}`} title="Reports"><span className="side-label">Reports</span></Link>}
         {has('WEBSITES') && <Link href="/websites" onClick={() => pick('websites')} className={`side-item ${onWebsites && !onPlugins ? 'on' : ''}`} title="Websites">{globe}<span className="side-label">Websites</span></Link>}
         {has('WEBSITES') && plugins && (onWebsites || grp.websites) && <Link href="/websites/plugins" className={`side-item side-sub ${onPlugins ? 'on' : ''}`} title="Plugins"><span className="side-label">Plugins</span></Link>}
         {has('COSTS') && <Link href="/costs" className={`side-item ${onCosts ? 'on' : ''}`} title="Stack costs">{coin}<span className="side-label">Stack costs</span></Link>}
